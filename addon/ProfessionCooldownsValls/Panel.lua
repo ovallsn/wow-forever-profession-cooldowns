@@ -125,7 +125,7 @@ local function createRow(parent)
     row.highlight:SetAllPoints()
     setTextureColor(row.highlight, COLORS.tileHover)
 
-    row.iconPlate = CreateFrame("Frame", nil, row)
+    row.iconPlate = CreateFrame("Frame", nil, row, "BackdropTemplate")
     row.iconPlate:SetSize(29, 29)
     row.iconPlate:SetPoint("LEFT", row, "LEFT", 7, 0)
     row.iconPlate:SetBackdrop({
@@ -154,7 +154,7 @@ local function createRow(parent)
     row.recipe:SetJustifyH("LEFT")
     row.recipe:SetWordWrap(false)
 
-    row.chip = CreateFrame("Frame", nil, row)
+    row.chip = CreateFrame("Frame", nil, row, "BackdropTemplate")
     row.chip:SetSize(84, 22)
     row.chip:SetPoint("RIGHT", row, "RIGHT", -7, 0)
     row.chip:SetBackdrop({
@@ -211,7 +211,7 @@ function panel:Create()
         return self.frame
     end
 
-    local frame = CreateFrame("Frame", "VallsProfessionCooldownsPanel", UIParent)
+    local frame = CreateFrame("Frame", "VallsProfessionCooldownsPanel", UIParent, "BackdropTemplate")
     frame:SetSize(PANEL_WIDTH, 120)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)

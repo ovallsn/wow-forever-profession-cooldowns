@@ -41,6 +41,8 @@ The folder and SavedVariables use the unique identifier `ProfessionCooldownsVall
 - Drag the panel header to reposition it.
 - Type `/profcool help` for the in-game command list.
 
+If you enable the addon from the in-game AddOns list, type `/reload` after confirming the change. On login, a local chat line confirms that the addon loaded and reminds you that `/profcool toggle` opens or closes the panel.
+
 ```text
 /profcool toggle
 /profcool warn 2h
