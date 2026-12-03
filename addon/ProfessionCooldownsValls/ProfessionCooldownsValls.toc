@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Profession Cooldowns
+## Notes: Track profession cooldowns across your characters.
+## Version: 0.1.0
+## Author: Valls
+## SavedVariables: VallsProfessionCooldownsDB
+
+Core.lua
+Tracker.lua
+Panel.lua
+Minimap.lua
+Commands.lua

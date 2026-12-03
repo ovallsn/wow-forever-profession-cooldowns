@@ -1,0 +1,6 @@
+.superpowers/
+docs/superpowers/
+dist/
+*.zip
+Thumbs.db
+Desktop.ini

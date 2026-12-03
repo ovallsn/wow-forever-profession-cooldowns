@@ -1,0 +1,381 @@
+local _, addon = ...
+addon = addon or _G.VallsProfessionCooldowns
+if not addon then return end
+
+local panel = {}
+addon.Panel = panel
+
+local PANEL_WIDTH = 330
+local HEADER_HEIGHT = 42
+local ROW_HEIGHT = 44
+local MAX_VISIBLE_ROWS = 6
+local MAX_BODY_HEIGHT = ROW_HEIGHT * MAX_VISIBLE_ROWS + 8
+local POCKET_WATCH = "Interface/Icons/INV_Misc_PocketWatch_01"
+
+local COLORS = {
+    background = { 0.035, 0.043, 0.050, 0.97 },
+    border = { 0.34, 0.27, 0.19, 0.96 },
+    tile = { 0.075, 0.085, 0.092, 0.94 },
+    tileHover = { 0.10, 0.15, 0.16, 0.42 },
+    gold = { 0.96, 0.77, 0.27 },
+    ivory = { 0.91, 0.89, 0.83 },
+    muted = { 0.60, 0.64, 0.65 },
+    teal = { 0.28, 0.77, 0.74 },
+    chip = { 0.055, 0.18, 0.19, 0.96 },
+    chipReady = { 0.11, 0.19, 0.17, 0.96 },
+}
+
+local function setTextureColor(texture, color)
+    texture:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+end
+
+local function formatRemaining(seconds)
+    seconds = math.max(0, math.floor(tonumber(seconds) or 0))
+    if seconds <= 0 then
+        return "Listo"
+    end
+
+    local days = math.floor(seconds / 86400)
+    local hours = math.floor((seconds % 86400) / 3600)
+    local minutes = math.floor((seconds % 3600) / 60)
+
+    if days > 0 then
+        return string.format("%dd %dh %02dm", days, hours, minutes)
+    elseif hours > 0 then
+        return string.format("%dh %02dm", hours, minutes)
+    elseif minutes > 0 then
+        return string.format("%dm", minutes)
+    end
+
+    return "<1m"
+end
+
+local function makeFont(parent, layer, template, size, color)
+    local text = parent:CreateFontString(nil, layer, template)
+    if size and GameFontNormal and type(GameFontNormal.GetFont) == "function" then
+        local font, _, flags = GameFontNormal:GetFont()
+        if font then
+            text:SetFont(font, size, flags)
+        end
+    end
+    if color then
+        text:SetTextColor(color[1], color[2], color[3])
+    end
+    return text
+end
+
+local function collectRows(now)
+    local rows = {}
+    local db = addon:EnsureDB()
+
+    for realmName, realmRecords in pairs(db.characters) do
+        if type(realmRecords) == "table" then
+            for characterName, record in pairs(realmRecords) do
+                if type(record) == "table" and type(record.cooldowns) == "table" then
+                    for _, cooldown in pairs(record.cooldowns) do
+                        if type(cooldown) == "table" then
+                            local expiresAt = tonumber(cooldown.expiresAt)
+                            local ready = cooldown.isReady == true or not expiresAt or expiresAt <= now
+                            if expiresAt or cooldown.isReady == true then
+                                if expiresAt and expiresAt <= now then
+                                    cooldown.isReady = true
+                                    cooldown.warningSent = true
+                                end
+                                rows[#rows + 1] = {
+                                    realmName = tostring(realmName),
+                                    characterName = tostring(characterName),
+                                    cooldown = cooldown,
+                                    remaining = ready and 0 or math.max(0, expiresAt - now),
+                                    ready = ready,
+                                }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(rows, function(left, right)
+        if left.ready ~= right.ready then
+            return not left.ready
+        end
+        if not left.ready and left.remaining ~= right.remaining then
+            return left.remaining < right.remaining
+        end
+        if left.characterName ~= right.characterName then
+            return left.characterName < right.characterName
+        end
+        return tostring(left.cooldown.label or "") < tostring(right.cooldown.label or "")
+    end)
+
+    return rows
+end
+
+local function createRow(parent)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(PANEL_WIDTH - 34, ROW_HEIGHT - 2)
+    row:EnableMouse(true)
+
+    row.background = row:CreateTexture(nil, "BACKGROUND")
+    row.background:SetAllPoints()
+    setTextureColor(row.background, COLORS.tile)
+
+    row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    row.highlight:SetAllPoints()
+    setTextureColor(row.highlight, COLORS.tileHover)
+
+    row.iconPlate = CreateFrame("Frame", nil, row)
+    row.iconPlate:SetSize(29, 29)
+    row.iconPlate:SetPoint("LEFT", row, "LEFT", 7, 0)
+    row.iconPlate:SetBackdrop({
+        bgFile = "Interface/Buttons/WHITE8X8",
+        edgeFile = "Interface/Buttons/WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    row.iconPlate:SetBackdropColor(0.035, 0.045, 0.05, 1)
+    row.iconPlate:SetBackdropBorderColor(0.23, 0.28, 0.28, 1)
+
+    row.icon = row.iconPlate:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("TOPLEFT", row.iconPlate, "TOPLEFT", 2, -2)
+    row.icon:SetPoint("BOTTOMRIGHT", row.iconPlate, "BOTTOMRIGHT", -2, 2)
+    row.icon:SetTexture(POCKET_WATCH)
+
+    row.character = makeFont(row, "OVERLAY", "GameFontNormalSmall", 10, COLORS.ivory)
+    row.character:SetPoint("TOPLEFT", row.iconPlate, "TOPRIGHT", 8, -5)
+    row.character:SetPoint("RIGHT", row, "RIGHT", -94, 0)
+    row.character:SetJustifyH("LEFT")
+    row.character:SetWordWrap(false)
+
+    row.recipe = makeFont(row, "OVERLAY", "GameFontHighlightSmall", 11, COLORS.muted)
+    row.recipe:SetPoint("BOTTOMLEFT", row.iconPlate, "BOTTOMRIGHT", 8, 5)
+    row.recipe:SetPoint("RIGHT", row, "RIGHT", -94, 0)
+    row.recipe:SetJustifyH("LEFT")
+    row.recipe:SetWordWrap(false)
+
+    row.chip = CreateFrame("Frame", nil, row)
+    row.chip:SetSize(84, 22)
+    row.chip:SetPoint("RIGHT", row, "RIGHT", -7, 0)
+    row.chip:SetBackdrop({
+        bgFile = "Interface/Buttons/WHITE8X8",
+        edgeFile = "Interface/Buttons/WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    row.chip:SetBackdropColor(unpack(COLORS.chip))
+    row.chip:SetBackdropBorderColor(0.16, 0.39, 0.38, 0.9)
+
+    row.chipAccent = row.chip:CreateTexture(nil, "ARTWORK")
+    row.chipAccent:SetPoint("TOPLEFT", row.chip, "TOPLEFT", 1, -3)
+    row.chipAccent:SetPoint("BOTTOMLEFT", row.chip, "BOTTOMLEFT", 1, 3)
+    row.chipAccent:SetWidth(2)
+    setTextureColor(row.chipAccent, COLORS.teal)
+
+    row.time = makeFont(row.chip, "OVERLAY", "GameFontNormalSmall", 10, COLORS.teal)
+    row.time:SetPoint("CENTER", row.chip, "CENTER", 1, 0)
+    row.time:SetJustifyH("CENTER")
+
+    row:SetScript("OnEnter", function(self)
+        if not self.data or not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.data.characterName .. " — " .. self.data.realmName, 1, 0.84, 0.32)
+        GameTooltip:AddLine(tostring(self.data.cooldown.label or "Cooldown"), 0.92, 0.90, 0.84)
+        GameTooltip:AddLine(tostring(self.data.cooldown.profession or ""), 0.60, 0.68, 0.69)
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    return row
+end
+
+local function savePanelPosition(frame)
+    local point, _, relativePoint, x, y = frame:GetPoint(1)
+    if point ~= "TOPLEFT" or relativePoint ~= "TOPLEFT" then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x or 18, y or -96)
+    end
+
+    local _, _, _, savedX, savedY = frame:GetPoint(1)
+    local db = addon:EnsureDB()
+    db.settings.panelPosition = {
+        x = tonumber(savedX) or 18,
+        y = tonumber(savedY) or -96,
+    }
+end
+
+function panel:Create()
+    if self.frame then
+        return self.frame
+    end
+
+    local frame = CreateFrame("Frame", "VallsProfessionCooldownsPanel", UIParent)
+    frame:SetSize(PANEL_WIDTH, 120)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:SetBackdrop({
+        bgFile = "Interface/Buttons/WHITE8X8",
+        edgeFile = "Interface/Buttons/WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    frame:SetBackdropColor(unpack(COLORS.background))
+    frame:SetBackdropBorderColor(unpack(COLORS.border))
+
+    local settings = addon:EnsureDB().settings
+    local position = settings.panelPosition or {}
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", tonumber(position.x) or 18, tonumber(position.y) or -96)
+
+    frame.dragHandle = CreateFrame("Frame", nil, frame)
+    frame.dragHandle:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
+    frame.dragHandle:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+    frame.dragHandle:SetHeight(HEADER_HEIGHT - 2)
+    frame.dragHandle:EnableMouse(true)
+    frame.dragHandle:RegisterForDrag("LeftButton")
+    frame.dragHandle:SetScript("OnDragStart", function()
+        frame:StartMoving()
+    end)
+    frame.dragHandle:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        savePanelPosition(frame)
+    end)
+
+    frame.title = makeFont(frame, "OVERLAY", "GameFontNormal", 13, COLORS.gold)
+    frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 13, -10)
+    frame.title:SetText("Profession Cooldowns")
+    frame.title:SetJustifyH("LEFT")
+
+    frame.count = makeFont(frame, "OVERLAY", "GameFontNormalSmall", 9, COLORS.muted)
+    frame.count:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -13)
+    frame.count:SetJustifyH("RIGHT")
+
+    frame.headerAccent = frame:CreateTexture(nil, "ARTWORK")
+    frame.headerAccent:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(HEADER_HEIGHT - 3))
+    frame.headerAccent:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -(HEADER_HEIGHT - 3))
+    frame.headerAccent:SetHeight(1)
+    setTextureColor(frame.headerAccent, COLORS.teal)
+
+    frame.scroll = CreateFrame("ScrollFrame", nil, frame)
+    frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -HEADER_HEIGHT)
+    frame.scroll:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -HEADER_HEIGHT)
+    frame.scroll:SetHeight(68)
+    frame.scroll:EnableMouseWheel(true)
+    frame.scroll:SetScript("OnMouseWheel", function(self, delta)
+        local maximum = math.max(0, (self.contentHeight or 0) - (self:GetHeight() or 0))
+        local current = self:GetVerticalScroll() or 0
+        self:SetVerticalScroll(math.max(0, math.min(maximum, current - delta * ROW_HEIGHT)))
+    end)
+
+    frame.content = CreateFrame("Frame", nil, frame.scroll)
+    frame.content:SetPoint("TOPLEFT", frame.scroll, "TOPLEFT", 0, 0)
+    frame.content:SetWidth(PANEL_WIDTH - 24)
+    frame.scroll:SetScrollChild(frame.content)
+
+    frame.empty = makeFont(frame.content, "OVERLAY", "GameFontHighlightSmall", 11, COLORS.muted)
+    frame.empty:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 8, -12)
+    frame.empty:SetPoint("TOPRIGHT", frame.content, "TOPRIGHT", -8, -12)
+    frame.empty:SetJustifyH("LEFT")
+    frame.empty:SetJustifyV("TOP")
+    frame.empty:SetText("Abre una profesión en cada personaje para descubrir sus cooldowns.")
+
+    self.frame = frame
+    self.rows = {}
+
+    if settings.panelHidden == true then
+        frame:Hide()
+    end
+
+    return frame
+end
+
+function panel:Refresh()
+    local frame = self.frame or self:Create()
+    if not frame then return end
+
+    local rows = collectRows(addon:Now())
+    local total = #rows
+    local visibleCount = math.min(total, MAX_VISIBLE_ROWS)
+    local bodyHeight = total == 0 and 66 or (visibleCount * ROW_HEIGHT + 6)
+    bodyHeight = math.min(bodyHeight, MAX_BODY_HEIGHT)
+
+    frame:SetHeight(HEADER_HEIGHT + bodyHeight + 4)
+    frame.scroll:SetHeight(bodyHeight)
+    frame.content:SetHeight(math.max(bodyHeight, total * ROW_HEIGHT + 6))
+    frame.content:SetWidth(PANEL_WIDTH - 24)
+    frame.scroll.contentHeight = math.max(bodyHeight, total * ROW_HEIGHT + 6)
+    if type(frame.scroll.UpdateScrollChildRect) == "function" then
+        frame.scroll:UpdateScrollChildRect()
+    end
+    frame.scroll:SetVerticalScroll(math.min(frame.scroll:GetVerticalScroll() or 0,
+        math.max(0, frame.scroll.contentHeight - bodyHeight)))
+
+    local activeCount = 0
+    for _, rowData in ipairs(rows) do
+        if not rowData.ready then activeCount = activeCount + 1 end
+    end
+    local countText = string.format("%d activo%s", activeCount, activeCount == 1 and "" or "s")
+    if total > visibleCount then
+        countText = countText .. " · rueda para ver más"
+    end
+    frame.count:SetText(countText)
+    frame.empty:SetShown(total == 0)
+
+    for index, rowData in ipairs(rows) do
+        local row = self.rows[index]
+        if not row then
+            row = createRow(frame.content)
+            self.rows[index] = row
+        end
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 1, -((index - 1) * ROW_HEIGHT + 2))
+        row:SetPoint("TOPRIGHT", frame.content, "TOPRIGHT", -1, -((index - 1) * ROW_HEIGHT + 2))
+        row.data = rowData
+        row.character:SetText(rowData.characterName .. "  ·  " .. rowData.realmName)
+        row.recipe:SetText(tostring(rowData.cooldown.label or "Cooldown") .. "  ·  "
+            .. tostring(rowData.cooldown.profession or "Profession"))
+        if rowData.cooldown.label == "Transmute" and rowData.cooldown.craftLabel then
+            row.recipe:SetText("Transmute  ·  " .. tostring(rowData.cooldown.profession or "Alchemy"))
+        end
+        row.icon:SetTexture(rowData.cooldown.icon or POCKET_WATCH)
+        row.time:SetText(rowData.ready and "Listo" or formatRemaining(rowData.remaining))
+        if rowData.ready then
+            row.chip:SetBackdropColor(unpack(COLORS.chipReady))
+            row.chip:SetBackdropBorderColor(0.25, 0.39, 0.31, 0.9)
+            row.chipAccent:SetVertexColor(0.38, 0.72, 0.53, 1)
+            row.time:SetTextColor(0.58, 0.82, 0.64)
+            row.character:SetTextColor(unpack(COLORS.muted))
+        else
+            row.chip:SetBackdropColor(unpack(COLORS.chip))
+            row.chip:SetBackdropBorderColor(0.16, 0.39, 0.38, 0.9)
+            row.chipAccent:SetVertexColor(unpack(COLORS.teal))
+            row.time:SetTextColor(unpack(COLORS.teal))
+            row.character:SetTextColor(unpack(COLORS.ivory))
+        end
+        row:Show()
+    end
+
+    for index = total + 1, #self.rows do
+        self.rows[index]:Hide()
+    end
+end
+
+function panel:Toggle()
+    local frame = self.frame or self:Create()
+    if not frame then return end
+
+    local settings = addon:EnsureDB().settings
+    if frame:IsShown() then
+        frame:Hide()
+        settings.panelHidden = true
+    else
+        settings.panelHidden = false
+        frame:Show()
+        self:Refresh()
+    end
+end
+

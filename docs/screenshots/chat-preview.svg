@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#202a30"/>
+      <stop offset="1" stop-color="#11181d"/>
+    </linearGradient>
+    <linearGradient id="chat" x2="0" y2="1">
+      <stop stop-color="#101518"/>
+      <stop offset="1" stop-color="#171c20"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#020608" flood-opacity=".45"/>
+    </filter>
+    <pattern id="grain" width="58" height="58" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="12" r="1" fill="#c4d2ca" opacity=".04"/>
+      <circle cx="42" cy="38" r="1" fill="#c4d2ca" opacity=".03"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="420" fill="url(#bg)"/>
+  <rect width="1280" height="420" fill="url(#grain)"/>
+  <circle cx="1040" cy="220" r="220" fill="#326a60" opacity=".1"/>
+  <text x="58" y="45" fill="#c5d1ca" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2.1">PERSONAL CHAT ALERTS  /  PREVIEW</text>
+  <text x="58" y="72" fill="#8f9e98" font-family="Segoe UI, Arial, sans-serif" font-size="13">Private reminders appear only in your own chat window.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="58" y="100" width="1164" height="260" rx="14" fill="url(#chat)" stroke="#3d494d" stroke-width="1.5"/>
+    <path d="M72 100 H1208 Q1222 100 1222 114 V145 H58 V114 Q58 100 72 100Z" fill="#222b30"/>
+    <path d="M58 145 H1222" stroke="#3d494d"/>
+    <text x="86" y="128" fill="#9ba59f" font-family="Segoe UI, Arial, sans-serif" font-size="12">General</text>
+    <rect x="161" y="108" width="158" height="36" rx="6" fill="#152124" stroke="#3e5552"/>
+    <text x="176" y="131" fill="#e1e8df" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">Profession Cooldowns</text>
+    <text x="340" y="128" fill="#9ba59f" font-family="Segoe UI, Arial, sans-serif" font-size="12">Trade</text>
+
+    <rect x="85" y="171" width="5" height="5" rx="2.5" fill="#69d3c3"/>
+    <text x="103" y="178" fill="#6fd4c4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Profession Cooldowns</text>
+    <text x="282" y="178" fill="#d8e0d7" font-family="Segoe UI, Arial, sans-serif" font-size="15">A Faelinne (Forever) le quedan 2h para Salt Shaker.</text>
+
+    <rect x="85" y="219" width="5" height="5" rx="2.5" fill="#d4b061"/>
+    <text x="103" y="226" fill="#6fd4c4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Profession Cooldowns</text>
+    <text x="282" y="226" fill="#f2dfad" font-family="Segoe UI, Arial, sans-serif" font-size="15">¡Ya puedes craftear Transmute: Arcanite con Vaelune (Forever)!</text>
+
+    <path d="M78 251 H1202" stroke="#293337"/>
+    <rect x="84" y="273" width="18" height="18" rx="5" fill="#253a36" stroke="#527267"/>
+    <path d="M89 282 L93 286 L99 278" fill="none" stroke="#86ddca" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="114" y="286" fill="#b5c2bb" font-family="Segoe UI, Arial, sans-serif" font-size="13">Only your local chat window</text>
+    <text x="114" y="309" fill="#81908a" font-family="Segoe UI, Arial, sans-serif" font-size="11">No messages to Say, party, raid or guild channels</text>
+    <rect x="988" y="272" width="200" height="30" rx="15" fill="#263436" stroke="#41504e"/>
+    <circle cx="1007" cy="287" r="4" fill="#68d5c4"/>
+    <text x="1020" y="291" fill="#c7d4cc" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing=".7">CHECKED ONCE A MINUTE</text>
+  </g>
+</svg>
