@@ -5,8 +5,8 @@ if not addon then return end
 local settings = {}
 addon.Settings = settings
 
-local WIDTH = 300
-local HEIGHT = 220
+local WIDTH = 324
+local HEIGHT = 260
 local SCALE_STEP = 5
 local WARNING_STEP = 1800
 local MAX_WARNING = 14400
@@ -130,16 +130,20 @@ function settings:Create()
 
     frame.close = createButton(frame, 22, 22, "x")
     frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
-    frame.close.text:SetFont(GameFontNormal:GetFont())
+    if GameFontNormal and type(GameFontNormal.GetFont) == "function" then
+        frame.close.text:SetFont(GameFontNormal:GetFont())
+    end
     frame.close:SetScript("OnClick", function()
         frame:Hide()
     end)
     frame.close:SetScript("OnEnter", function(self)
         self:SetBackdropColor(unpack(COLORS.buttonHover))
         self:SetBackdropBorderColor(unpack(COLORS.teal))
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(addon:L("close"), 0.91, 0.89, 0.82)
-        GameTooltip:Show()
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(addon:L("close"), 0.91, 0.89, 0.82)
+            GameTooltip:Show()
+        end
     end)
     frame.close:SetScript("OnLeave", function(self)
         self:SetBackdropColor(unpack(COLORS.button))
@@ -147,13 +151,13 @@ function settings:Create()
         if GameTooltip then GameTooltip:Hide() end
     end)
 
-    createDivider(frame, 40)
+    createDivider(frame, 44)
 
     frame.languageLabel = makeFont(frame, "GameFontHighlightSmall", 11, COLORS.ivory)
-    frame.languageLabel:SetPoint("LEFT", frame, "LEFT", 16, -62)
+    frame.languageLabel:SetPoint("LEFT", frame, "TOPLEFT", 16, -66)
 
     frame.spanish = createButton(frame, 68, 25, addon:L("spanish"))
-    frame.spanish:SetPoint("RIGHT", frame, "RIGHT", -94, -62)
+    frame.spanish:SetPoint("RIGHT", frame, "TOPRIGHT", -94, -66)
     frame.spanish:SetScript("OnClick", function()
         addon:EnsureDB().settings.language = "es"
         settings:Refresh()
@@ -161,20 +165,20 @@ function settings:Create()
     end)
 
     frame.english = createButton(frame, 68, 25, addon:L("english"))
-    frame.english:SetPoint("RIGHT", frame, "RIGHT", -16, -62)
+    frame.english:SetPoint("RIGHT", frame, "TOPRIGHT", -16, -66)
     frame.english:SetScript("OnClick", function()
         addon:EnsureDB().settings.language = "en"
         settings:Refresh()
         addon:RefreshUI()
     end)
 
-    createDivider(frame, 82)
+    createDivider(frame, 90)
 
     frame.scaleLabel = makeFont(frame, "GameFontHighlightSmall", 11, COLORS.ivory)
-    frame.scaleLabel:SetPoint("LEFT", frame, "LEFT", 16, -107)
+    frame.scaleLabel:SetPoint("LEFT", frame, "TOPLEFT", 16, -112)
 
     frame.scaleDown = createButton(frame, 24, 24, "-")
-    frame.scaleDown:SetPoint("RIGHT", frame, "RIGHT", -72, -107)
+    frame.scaleDown:SetPoint("RIGHT", frame, "TOPRIGHT", -96, -112)
     frame.scaleDown:SetScript("OnClick", function()
         local current = tonumber(addon:EnsureDB().settings.panelScale) or 0.85
         addon.Panel:SetScale(math.max(0.60, current - SCALE_STEP / 100))
@@ -183,12 +187,12 @@ function settings:Create()
     end)
 
     frame.scaleValue = makeFont(frame, "GameFontNormalSmall", 11, COLORS.teal)
-    frame.scaleValue:SetPoint("RIGHT", frame, "RIGHT", -39, -107)
-    frame.scaleValue:SetWidth(30)
+    frame.scaleValue:SetPoint("RIGHT", frame, "TOPRIGHT", -48, -112)
+    frame.scaleValue:SetWidth(40)
     frame.scaleValue:SetJustifyH("CENTER")
 
     frame.scaleUp = createButton(frame, 24, 24, "+")
-    frame.scaleUp:SetPoint("RIGHT", frame, "RIGHT", -12, -107)
+    frame.scaleUp:SetPoint("RIGHT", frame, "TOPRIGHT", -16, -112)
     frame.scaleUp:SetScript("OnClick", function()
         local current = tonumber(addon:EnsureDB().settings.panelScale) or 0.85
         addon.Panel:SetScale(math.min(1.30, current + SCALE_STEP / 100))
@@ -196,13 +200,13 @@ function settings:Create()
         addon:RefreshUI()
     end)
 
-    createDivider(frame, 127)
+    createDivider(frame, 134)
 
     frame.warningLabel = makeFont(frame, "GameFontHighlightSmall", 11, COLORS.ivory)
-    frame.warningLabel:SetPoint("LEFT", frame, "LEFT", 16, -152)
+    frame.warningLabel:SetPoint("LEFT", frame, "TOPLEFT", 16, -156)
 
     frame.warningDown = createButton(frame, 24, 24, "-")
-    frame.warningDown:SetPoint("RIGHT", frame, "RIGHT", -104, -152)
+    frame.warningDown:SetPoint("RIGHT", frame, "TOPRIGHT", -104, -156)
     frame.warningDown:SetScript("OnClick", function()
         local current = tonumber(addon:EnsureDB().settings.warningLeadSeconds) or 7200
         addon:EnsureDB().settings.warningLeadSeconds = math.max(0, current - WARNING_STEP)
@@ -210,29 +214,36 @@ function settings:Create()
     end)
 
     frame.warningValue = makeFont(frame, "GameFontNormalSmall", 10, COLORS.teal)
-    frame.warningValue:SetPoint("RIGHT", frame, "RIGHT", -46, -152)
+    frame.warningValue:SetPoint("RIGHT", frame, "TOPRIGHT", -44, -156)
     frame.warningValue:SetWidth(56)
     frame.warningValue:SetJustifyH("CENTER")
 
     frame.warningUp = createButton(frame, 24, 24, "+")
-    frame.warningUp:SetPoint("RIGHT", frame, "RIGHT", -12, -152)
+    frame.warningUp:SetPoint("RIGHT", frame, "TOPRIGHT", -16, -156)
     frame.warningUp:SetScript("OnClick", function()
         local current = tonumber(addon:EnsureDB().settings.warningLeadSeconds) or 7200
         addon:EnsureDB().settings.warningLeadSeconds = math.min(MAX_WARNING, current + WARNING_STEP)
         settings:Refresh()
     end)
 
-    createDivider(frame, 172)
+    createDivider(frame, 178)
 
     frame.readyLabel = makeFont(frame, "GameFontHighlightSmall", 11, COLORS.ivory)
-    frame.readyLabel:SetPoint("LEFT", frame, "LEFT", 16, -197)
-    frame.readyToggle = createButton(frame, 92, 25, "")
-    frame.readyToggle:SetPoint("RIGHT", frame, "RIGHT", -16, -197)
+    frame.readyLabel:SetPoint("LEFT", frame, "TOPLEFT", 16, -200)
+    frame.readyToggle = createButton(frame, 96, 25, "")
+    frame.readyToggle:SetPoint("RIGHT", frame, "TOPRIGHT", -16, -200)
     frame.readyToggle:SetScript("OnClick", function()
         local settingsData = addon:EnsureDB().settings
         settingsData.readyAlerts = settingsData.readyAlerts ~= true
         settings:Refresh()
     end)
+
+    createDivider(frame, 222)
+
+    frame.shareNote = makeFont(frame, "GameFontHighlightSmall", 9, COLORS.muted)
+    frame.shareNote:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
+    frame.shareNote:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
+    frame.shareNote:SetJustifyH("LEFT")
 
     frame:Hide()
     self.frame = frame
@@ -262,6 +273,7 @@ function settings:Refresh()
     frame.warningValue:SetText(formatWarning(warning, language))
 
     frame.readyLabel:SetText(addon:L("ready_alert"))
+    frame.shareNote:SetText(addon:L("shared_account_note"))
     local readyAlerts = data.readyAlerts ~= false
     frame.readyToggle.text:SetText(addon:L(readyAlerts and "on" or "off"))
     setButtonSelected(frame.readyToggle, readyAlerts)

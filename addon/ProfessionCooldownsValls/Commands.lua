@@ -329,6 +329,10 @@ function commands:Register()
     end
 
     printMessage(addon:L("chat_loaded"))
+    local unlinkedTimers = addon:GetUnlinkedLegacyCooldownCount()
+    if unlinkedTimers > 0 then
+        printMessage(addon:L("chat_legacy_pending", unlinkedTimers))
+    end
     startWarningChecks()
 end
 

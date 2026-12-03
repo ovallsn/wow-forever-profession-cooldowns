@@ -261,6 +261,22 @@ function addon:MigrateKnownLegacyCooldowns(record)
     return moved
 end
 
+function addon:GetUnlinkedLegacyCooldownCount()
+    local count = 0
+    local legacyCharacters = self:EnsureDB().legacyCharacters
+    for _, record in pairs(legacyCharacters) do
+        if type(record) == "table" and type(record.cooldowns) == "table" then
+            for _, cooldown in pairs(record.cooldowns) do
+                if type(cooldown) == "table"
+                    and (tonumber(cooldown.expiresAt) or cooldown.isReady == true) then
+                    count = count + 1
+                end
+            end
+        end
+    end
+    return count
+end
+
 function addon:PruneExpiredMetadata(now)
     local db = self:EnsureDB()
     now = tonumber(now) or self:Now()

@@ -13,6 +13,7 @@ Track crafting cooldowns across your characters in **WoW: Forever**. A compact, 
 ## Features
 
 - Keeps discovered profession cooldowns from multiple characters in the same game account.
+- Shares saved cooldowns across every character on that WoW account; each row names the character that owns it.
 - Automatically discovers professions from the game's profession window; it has no fixed profession list and scans learned recipe cooldowns in professions added later too.
 - Tracks the Salt Shaker item cooldown for Leatherworking characters as well as recipe cooldowns.
 - Shows the full character name, recipe, recipe icon and remaining time in hours and minutes, without a realm label.
@@ -61,4 +62,4 @@ Durations accept seconds, minutes, hours and days, for example `30m`, `2h` or `1
 
 ## Current status
 
-This is an early WoW: Forever addon build targeting interface `16001`. Open each profession once per character so the game client exposes its recipes; the addon then scans every learned recipe with a cooldown. This discovery is not limited to Alchemy, Tailoring or Leatherworking, and new professions are picked up automatically when opened. Profession and recipe names are kept in the language returned by the game client; addon controls and messages can be set to Spanish or English. If the client does not expose a timer, add it manually with `/profcool add`. Salt Shaker is a separate item cooldown read through the item's cooldown API.
+This is an early WoW: Forever addon build targeting interface `16001`. Open each profession once per character so the game client exposes its recipes; the addon then scans every learned recipe with a cooldown. This discovery is not limited to Alchemy, Tailoring or Leatherworking, and new professions are picked up automatically when opened. On upgrade, log into each character once so previously saved timers can be linked to its full name; if a profession's timers do not appear, open that profession once. Profession and recipe names are kept in the language returned by the game client; addon controls and messages can be set to Spanish or English. If the client does not expose a timer, add it manually with `/profcool add`. Salt Shaker is a separate item cooldown read through the item's cooldown API.

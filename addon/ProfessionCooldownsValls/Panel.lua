@@ -361,7 +361,8 @@ function panel:Refresh()
     for _, rowData in ipairs(rows) do
         if not rowData.ready then activeCount = activeCount + 1 end
     end
-    local countText = addon:L("timers_running", activeCount)
+    local countKey = activeCount == 1 and "timer_running_one" or "timers_running"
+    local countText = addon:L(countKey, activeCount)
     if total > visibleCount then
         countText = countText .. " · " .. addon:L("scroll_more")
     end
