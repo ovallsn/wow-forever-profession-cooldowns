@@ -178,7 +178,7 @@ function settings:Create()
     frame.scaleLabel:SetPoint("LEFT", frame, "TOPLEFT", 16, -112)
 
     frame.scaleDown = createButton(frame, 24, 24, "-")
-    frame.scaleDown:SetPoint("RIGHT", frame, "TOPRIGHT", -96, -112)
+    frame.scaleDown:SetPoint("RIGHT", frame, "TOPRIGHT", -100, -112)
     frame.scaleDown:SetScript("OnClick", function()
         local current = tonumber(addon:EnsureDB().settings.panelScale) or 0.85
         addon.Panel:SetScale(math.max(0.60, current - SCALE_STEP / 100))
@@ -188,7 +188,7 @@ function settings:Create()
 
     frame.scaleValue = makeFont(frame, "GameFontNormalSmall", 11, COLORS.teal)
     frame.scaleValue:SetPoint("RIGHT", frame, "TOPRIGHT", -48, -112)
-    frame.scaleValue:SetWidth(40)
+    frame.scaleValue:SetWidth(44)
     frame.scaleValue:SetJustifyH("CENTER")
 
     frame.scaleUp = createButton(frame, 24, 24, "+")
@@ -206,7 +206,7 @@ function settings:Create()
     frame.warningLabel:SetPoint("LEFT", frame, "TOPLEFT", 16, -156)
 
     frame.warningDown = createButton(frame, 24, 24, "-")
-    frame.warningDown:SetPoint("RIGHT", frame, "TOPRIGHT", -104, -156)
+    frame.warningDown:SetPoint("RIGHT", frame, "TOPRIGHT", -100, -156)
     frame.warningDown:SetScript("OnClick", function()
         local current = tonumber(addon:EnsureDB().settings.warningLeadSeconds) or 7200
         addon:EnsureDB().settings.warningLeadSeconds = math.max(0, current - WARNING_STEP)
@@ -214,8 +214,8 @@ function settings:Create()
     end)
 
     frame.warningValue = makeFont(frame, "GameFontNormalSmall", 10, COLORS.teal)
-    frame.warningValue:SetPoint("RIGHT", frame, "TOPRIGHT", -44, -156)
-    frame.warningValue:SetWidth(56)
+    frame.warningValue:SetPoint("RIGHT", frame, "TOPRIGHT", -48, -156)
+    frame.warningValue:SetWidth(44)
     frame.warningValue:SetJustifyH("CENTER")
 
     frame.warningUp = createButton(frame, 24, 24, "+")
@@ -240,10 +240,11 @@ function settings:Create()
 
     createDivider(frame, 222)
 
-    frame.shareNote = makeFont(frame, "GameFontHighlightSmall", 9, COLORS.muted)
-    frame.shareNote:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
-    frame.shareNote:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
-    frame.shareNote:SetJustifyH("LEFT")
+    frame.centerPanel = createButton(frame, 128, 24, addon:L("center_panel"))
+    frame.centerPanel:SetPoint("BOTTOM", frame, "BOTTOM", 0, 11)
+    frame.centerPanel:SetScript("OnClick", function()
+        if addon.Panel then addon.Panel:Center() end
+    end)
 
     frame:Hide()
     self.frame = frame
@@ -273,7 +274,7 @@ function settings:Refresh()
     frame.warningValue:SetText(formatWarning(warning, language))
 
     frame.readyLabel:SetText(addon:L("ready_alert"))
-    frame.shareNote:SetText(addon:L("shared_account_note"))
+    frame.centerPanel.text:SetText(addon:L("center_panel"))
     local readyAlerts = data.readyAlerts ~= false
     frame.readyToggle.text:SetText(addon:L(readyAlerts and "on" or "off"))
     setButtonSelected(frame.readyToggle, readyAlerts)

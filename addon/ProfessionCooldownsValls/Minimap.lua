@@ -5,10 +5,10 @@ if not addon then return end
 local minimap = {}
 addon.Minimap = minimap
 
-local BUTTON_SIZE = 28
-local ICON_SIZE = 18
+local BUTTON_SIZE = 32
+local ICON_SIZE = 30
 local EDGE_GAP = 4
-local ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
+local ICON = "Interface\\AddOns\\ProfessionCooldownsValls\\Icon.tga"
 
 local function normalizedAngle(angle)
     angle = tonumber(angle) or 225
@@ -54,7 +54,7 @@ function minimap:Create()
     end
     if not Minimap then return nil end
 
-    local button = CreateFrame("Button", "VallsProfessionCooldownsMinimapButton", Minimap, "BackdropTemplate")
+    local button = CreateFrame("Button", "VallsProfessionCooldownsMinimapButton", Minimap)
     button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
     button:SetFrameStrata("HIGH")
     button:SetFrameLevel(Minimap:GetFrameLevel() + 5)
@@ -62,23 +62,14 @@ function minimap:Create()
     button:EnableMouse(true)
     button:RegisterForClicks("LeftButtonUp")
     button:RegisterForDrag("LeftButton")
-    button:SetBackdrop({
-        bgFile = "Interface/Buttons/WHITE8X8",
-        edgeFile = "Interface/Buttons/WHITE8X8",
-        edgeSize = 1,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 },
-    })
-    button:SetBackdropColor(0.035, 0.055, 0.060, 0.98)
-    button:SetBackdropBorderColor(0.24, 0.62, 0.59, 0.96)
+    button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
 
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetSize(ICON_SIZE, ICON_SIZE)
     button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
     button.icon:SetTexture(ICON)
-    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     button:SetScript("OnEnter", function(self)
-        self.icon:SetVertexColor(0.78, 1, 0.96, 1)
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:AddLine(addon:L("panel_title"), 0.96, 0.77, 0.27)
@@ -88,7 +79,6 @@ function minimap:Create()
         end
     end)
     button:SetScript("OnLeave", function(self)
-        self.icon:SetVertexColor(1, 1, 1, 1)
         if GameTooltip then GameTooltip:Hide() end
     end)
     button:SetScript("OnClick", function(self, mouseButton)

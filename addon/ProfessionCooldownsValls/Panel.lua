@@ -8,6 +8,7 @@ addon.Panel = panel
 local PANEL_WIDTH = 330
 local HEADER_HEIGHT = 42
 local ROW_HEIGHT = 44
+local ROW_TEXT_HEIGHT = 14
 local MAX_VISIBLE_ROWS = 6
 local MAX_BODY_HEIGHT = ROW_HEIGHT * MAX_VISIBLE_ROWS + 8
 local POCKET_WATCH = "Interface/Icons/INV_Misc_PocketWatch_01"
@@ -363,15 +364,19 @@ local function createRow(parent)
     row.icon:SetTexture(POCKET_WATCH)
 
     row.character = makeFont(row, "OVERLAY", "GameFontNormalSmall", 10, COLORS.ivory)
-    row.character:SetPoint("TOPLEFT", row.iconPlate, "TOPRIGHT", 8, -5)
+    row.character:SetPoint("TOPLEFT", row.iconPlate, "TOPRIGHT", 8, 0)
     row.character:SetPoint("RIGHT", row, "RIGHT", -94, 0)
+    row.character:SetHeight(ROW_TEXT_HEIGHT)
     row.character:SetJustifyH("LEFT")
+    row.character:SetJustifyV("MIDDLE")
     row.character:SetWordWrap(false)
 
     row.recipe = makeFont(row, "OVERLAY", "GameFontHighlightSmall", 11, COLORS.muted)
-    row.recipe:SetPoint("BOTTOMLEFT", row.iconPlate, "BOTTOMRIGHT", 8, 5)
+    row.recipe:SetPoint("BOTTOMLEFT", row.iconPlate, "BOTTOMRIGHT", 8, 0)
     row.recipe:SetPoint("RIGHT", row, "RIGHT", -94, 0)
+    row.recipe:SetHeight(ROW_TEXT_HEIGHT)
     row.recipe:SetJustifyH("LEFT")
+    row.recipe:SetJustifyV("MIDDLE")
     row.recipe:SetWordWrap(false)
 
     row.chip = CreateFrame("Frame", nil, row, "BackdropTemplate")
@@ -423,17 +428,31 @@ local function createRow(parent)
 end
 
 local function savePanelPosition(frame)
-    local point, _, relativePoint, x, y = frame:GetPoint(1)
-    if point ~= "TOPLEFT" or relativePoint ~= "TOPLEFT" then
+    local left = frame:GetLeft()
+    local top = frame:GetTop()
+    local parentLeft = UIParent:GetLeft()
+    local parentTop = UIParent:GetTop()
+    local x = left and parentLeft and left - parentLeft or nil
+    local y = top and parentTop and top - parentTop or nil
+
+    if type(x) == "number" and type(y) == "number" then
         frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x or 18, y or -96)
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+    else
+        local point, _, relativePoint, fallbackX, fallbackY = frame:GetPoint(1)
+        if point ~= "TOPLEFT" or relativePoint ~= "TOPLEFT" then
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", fallbackX or 18, fallbackY or -96)
+        end
+        local _, _, _, savedX, savedY = frame:GetPoint(1)
+        x = savedX
+        y = savedY
     end
 
-    local _, _, _, savedX, savedY = frame:GetPoint(1)
     local db = addon:EnsureDB()
     db.settings.panelPosition = {
-        x = tonumber(savedX) or 18,
-        y = tonumber(savedY) or -96,
+        x = tonumber(x) or 18,
+        y = tonumber(y) or -96,
     }
 end
 
@@ -482,23 +501,6 @@ function panel:Create()
     frame.title:SetPoint("RIGHT", frame, "RIGHT", -38, 0)
     frame.title:SetText(addon:L("panel_title"))
     frame.title:SetJustifyH("LEFT")
-
-    frame.count = makeFont(frame, "OVERLAY", "GameFontNormalSmall", 9, COLORS.muted)
-    frame.count:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -38, -27)
-    frame.count:SetJustifyH("RIGHT")
-
-    frame.countHint = CreateFrame("Frame", nil, frame)
-    frame.countHint:SetAllPoints(frame.count)
-    frame.countHint:EnableMouse(true)
-    frame.countHint:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-        GameTooltip:AddLine(addon:L("timers_explanation"), 0.91, 0.89, 0.82, true)
-        GameTooltip:Show()
-    end)
-    frame.countHint:SetScript("OnLeave", function()
-        if GameTooltip then GameTooltip:Hide() end
-    end)
 
     frame.settingsButton = CreateFrame("Button", nil, frame)
     frame.settingsButton:SetSize(24, 24)
@@ -585,18 +587,6 @@ function panel:Refresh()
     frame.scroll:SetVerticalScroll(math.min(frame.scroll:GetVerticalScroll() or 0,
         math.max(0, frame.scroll.contentHeight - bodyHeight)))
 
-    local activeCount = 0
-    for _, rowData in ipairs(rows) do
-        if not rowData.ready then activeCount = activeCount + 1 end
-    end
-    local countKey = activeCount == 1 and "timer_running_one" or "timers_running"
-    local countText = addon:L(countKey, activeCount)
-    if total > visibleCount then
-        countText = countText .. " · " .. addon:L("scroll_more")
-    end
-    frame.count:SetText(countText)
-    frame.countHint:ClearAllPoints()
-    frame.countHint:SetAllPoints(frame.count)
     frame.empty:SetShown(total == 0)
 
     for index, rowData in ipairs(rows) do
@@ -665,5 +655,14 @@ function panel:SetScale(scale)
     end
 
     return settings.panelScale
+end
+
+function panel:Center()
+    local frame = self.frame or self:Create()
+    if not frame then return end
+
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    savePanelPosition(frame)
 end
 
