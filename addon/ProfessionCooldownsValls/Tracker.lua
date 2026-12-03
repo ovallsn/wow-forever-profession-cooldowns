@@ -7,6 +7,7 @@ addon.Tracker = tracker
 
 local MANUAL_ICON = "Interface/Icons/INV_Misc_PocketWatch_01"
 local SCAN_BATCH_SIZE = 32
+-- Item cooldowns are separate from profession recipes; this is not a profession allowlist.
 local ITEM_COOLDOWNS = {
     [15846] = {
         label = "Salt Shaker",
@@ -437,6 +438,7 @@ function tracker:ScanOpenProfession(fromCraft)
         return false
     end
 
+    -- Read the active profession from the game API instead of maintaining a profession list.
     local recipesOK, recipeIDs = safeCall(api.GetAllRecipeIDs)
     if not recipesOK or type(recipeIDs) ~= "table" or #recipeIDs == 0 then
         return false
@@ -446,6 +448,7 @@ function tracker:ScanOpenProfession(fromCraft)
     if not record then
         return false
     end
+    addon:MigrateLegacyCooldowns(record, professionName)
 
     local scan = {
         api = api,

@@ -7,9 +7,11 @@ addon.folderName = addonName or "ProfessionCooldownsValls"
 addon.VERSION = 1
 
 local DEFAULTS = {
-    schemaVersion = 1,
+    schemaVersion = 2,
     settings = {
         warningLeadSeconds = 7200,
+        readyAlerts = true,
+        language = "es",
         panelHidden = false,
         panelScale = 0.85,
         panelPosition = {
@@ -19,7 +21,68 @@ local DEFAULTS = {
         minimapAngle = 225,
     },
     characters = {},
+    legacyCharacters = {},
 }
+
+local function isCharacterRecord(value)
+    return type(value) == "table" and type(value.cooldowns) == "table"
+end
+
+local function mergeLegacyRecord(legacyCharacters, characterName, source)
+    local target = legacyCharacters[characterName]
+    if not isCharacterRecord(target) then
+        target = {
+            cooldowns = {},
+            firstSeenAt = source.firstSeenAt,
+            lastSeenAt = source.lastSeenAt,
+        }
+        legacyCharacters[characterName] = target
+    end
+
+    for key, cooldown in pairs(source.cooldowns) do
+        local current = target.cooldowns[key]
+        local currentExpiry = type(current) == "table" and tonumber(current.expiresAt) or nil
+        local sourceExpiry = type(cooldown) == "table" and tonumber(cooldown.expiresAt) or nil
+        if type(current) ~= "table" or (sourceExpiry and (not currentExpiry or sourceExpiry > currentExpiry)) then
+            target.cooldowns[key] = cooldown
+        end
+    end
+
+    if type(source.firstSeenAt) == "number"
+        and (type(target.firstSeenAt) ~= "number" or source.firstSeenAt < target.firstSeenAt) then
+        target.firstSeenAt = source.firstSeenAt
+    end
+    if type(source.lastSeenAt) == "number"
+        and (type(target.lastSeenAt) ~= "number" or source.lastSeenAt > target.lastSeenAt) then
+        target.lastSeenAt = source.lastSeenAt
+    end
+end
+
+local function migrateCharacterStorage(db)
+    if tonumber(db.schemaVersion) and tonumber(db.schemaVersion) >= 2 then
+        return
+    end
+
+    local flatCharacters = {}
+    local legacyCharacters = type(db.legacyCharacters) == "table" and db.legacyCharacters or {}
+    local characters = type(db.characters) == "table" and db.characters or {}
+
+    for key, value in pairs(characters) do
+        if isCharacterRecord(value) then
+            flatCharacters[key] = value
+        elseif type(value) == "table" then
+            for characterName, record in pairs(value) do
+                if isCharacterRecord(record) then
+                    mergeLegacyRecord(legacyCharacters, tostring(characterName), record)
+                end
+            end
+        end
+    end
+
+    db.characters = flatCharacters
+    db.legacyCharacters = legacyCharacters
+    db.schemaVersion = 2
+end
 
 local function applyDefaults(target, defaults)
     for key, defaultValue in pairs(defaults) do
@@ -55,36 +118,58 @@ function addon:EnsureDB()
     end
 
     local db = _G.VallsProfessionCooldownsDB
+    migrateCharacterStorage(db)
     applyDefaults(db, DEFAULTS)
     self.db = db
     return db
 end
 
+function addon:GetCharacterNames()
+    local fullName
+    local shortName
+
+    if type(GetUnitName) == "function" then
+        local ok, result = pcall(GetUnitName, "player")
+        if ok and type(result) == "string" and result:gsub("%s", "") ~= "" then
+            fullName = result:gsub("^%s+", ""):gsub("%s+$", "")
+        end
+    end
+
+    if type(UnitName) == "function" then
+        local ok, firstName, surname = pcall(UnitName, "player")
+        if ok and type(firstName) == "string" and firstName ~= "" then
+            shortName = firstName
+            if not fullName then
+                if type(surname) == "string" and surname ~= "" then
+                    fullName = firstName .. " " .. surname
+                else
+                    fullName = firstName
+                end
+            end
+        end
+    end
+
+    return fullName, shortName or fullName
+end
+
 function addon:GetCharacterRecord()
     local db = self:EnsureDB()
-    local characterName = type(UnitName) == "function" and UnitName("player") or nil
-    local realmName = type(GetRealmName) == "function" and GetRealmName() or nil
+    local characterName, shortName = self:GetCharacterNames()
 
     if type(characterName) ~= "string" or characterName == "" then
-        return nil, realmName, characterName
-    end
-    if type(realmName) ~= "string" or realmName == "" then
-        realmName = "Unknown Realm"
+        return nil, characterName, shortName
     end
 
-    local realmRecords = db.characters[realmName]
-    if type(realmRecords) ~= "table" then
-        realmRecords = {}
-        db.characters[realmName] = realmRecords
-    end
+    self.currentCharacterName = characterName
+    self.currentCharacterAlias = shortName
 
-    local record = realmRecords[characterName]
+    local record = db.characters[characterName]
     if type(record) ~= "table" then
         record = {
             cooldowns = {},
             firstSeenAt = self:Now(),
         }
-        realmRecords[characterName] = record
+        db.characters[characterName] = record
     end
 
     if type(record.cooldowns) ~= "table" then
@@ -92,16 +177,97 @@ function addon:GetCharacterRecord()
     end
 
     record.lastSeenAt = self:Now()
-    return record, realmName, characterName
+    record.characterName = characterName
+    return record, characterName, shortName
+end
+
+function addon:MigrateLegacyCooldowns(record, professionName)
+    if type(record) ~= "table" or type(record.cooldowns) ~= "table" then
+        return 0
+    end
+
+    local db = self:EnsureDB()
+    local aliases = { self.currentCharacterAlias, self.currentCharacterName }
+    local canonicalProfession = self:CanonicalProfessionName(professionName)
+    local moved = 0
+
+    for _, alias in ipairs(aliases) do
+        local legacy = type(alias) == "string" and db.legacyCharacters[alias] or nil
+        if type(legacy) == "table" and type(legacy.cooldowns) == "table" then
+            for key, cooldown in pairs(legacy.cooldowns) do
+                if type(cooldown) == "table"
+                    and self:CanonicalProfessionName(cooldown.profession) == canonicalProfession then
+                    local current = record.cooldowns[key]
+                    local currentExpiry = type(current) == "table" and tonumber(current.expiresAt) or nil
+                    local legacyExpiry = tonumber(cooldown.expiresAt)
+                    if type(current) ~= "table" or (legacyExpiry and (not currentExpiry or legacyExpiry > currentExpiry)) then
+                        record.cooldowns[key] = cooldown
+                    end
+
+                    local adopted = record.cooldowns[key]
+                    local now = self:Now()
+                    local remaining = tonumber(adopted.expiresAt) and (tonumber(adopted.expiresAt) - now) or nil
+                    local lead = tonumber(db.settings.warningLeadSeconds) or 0
+                    if remaining and remaining <= 0 then
+                        adopted.isReady = true
+                        adopted.warningSent = true
+                        adopted.readyNoticeSent = true
+                    elseif remaining and lead > 0 and remaining <= lead then
+                        adopted.warningSent = true
+                    end
+
+                    legacy.cooldowns[key] = nil
+                    moved = moved + 1
+                end
+            end
+
+            if next(legacy.cooldowns) == nil then
+                db.legacyCharacters[alias] = nil
+            end
+        end
+    end
+
+    return moved
+end
+
+function addon:GetKnownProfessions()
+    if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then
+        return {}
+    end
+
+    local indices = { pcall(GetProfessions) }
+    if indices[1] ~= true then
+        return {}
+    end
+
+    local names = {}
+    for _, professionIndex in pairs(indices) do
+        if type(professionIndex) == "number" then
+            local info = { pcall(GetProfessionInfo, professionIndex) }
+            local professionName = info[1] == true and info[2] or nil
+            if type(professionName) == "string" and professionName ~= "" then
+                names[#names + 1] = professionName
+            end
+        end
+    end
+    return names
+end
+
+function addon:MigrateKnownLegacyCooldowns(record)
+    local moved = self:MigrateLegacyCooldowns(record, "Manual")
+    for _, professionName in ipairs(self:GetKnownProfessions()) do
+        moved = moved + self:MigrateLegacyCooldowns(record, professionName)
+    end
+    return moved
 end
 
 function addon:PruneExpiredMetadata(now)
     local db = self:EnsureDB()
     now = tonumber(now) or self:Now()
 
-    for _, realmRecords in pairs(db.characters) do
-        if type(realmRecords) == "table" then
-            for _, record in pairs(realmRecords) do
+    for _, records in ipairs({ db.characters, db.legacyCharacters }) do
+        if type(records) == "table" then
+            for _, record in pairs(records) do
                 if type(record) == "table" and type(record.cooldowns) == "table" then
                     for _, cooldown in pairs(record.cooldowns) do
                         if type(cooldown) == "table"
@@ -128,7 +294,10 @@ end
 function addon:OnPlayerLogin()
     self:EnsureDB()
     self:PruneExpiredMetadata(self:Now())
-    self:GetCharacterRecord()
+    local record = self:GetCharacterRecord()
+    if record then
+        self:MigrateKnownLegacyCooldowns(record)
+    end
 
     if self.Tracker and type(self.Tracker.OnPlayerLogin) == "function" then
         self.Tracker:OnPlayerLogin()

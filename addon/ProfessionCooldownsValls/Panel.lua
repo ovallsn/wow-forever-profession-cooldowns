@@ -55,7 +55,7 @@ local function formatRemaining(seconds)
         return string.format("%dm", minutes)
     end
 
-    return "<1m"
+    return addon:L("duration_under_minute")
 end
 
 local function makeFont(parent, layer, template, size, color)
@@ -76,27 +76,23 @@ local function collectRows(now)
     local rows = {}
     local db = addon:EnsureDB()
 
-    for _, realmRecords in pairs(db.characters) do
-        if type(realmRecords) == "table" then
-            for characterName, record in pairs(realmRecords) do
-                if type(record) == "table" and type(record.cooldowns) == "table" then
-                    for _, cooldown in pairs(record.cooldowns) do
-                        if type(cooldown) == "table" then
-                            local expiresAt = tonumber(cooldown.expiresAt)
-                            local ready = cooldown.isReady == true or not expiresAt or expiresAt <= now
-                            if expiresAt or cooldown.isReady == true then
-                                if expiresAt and expiresAt <= now then
-                                    cooldown.isReady = true
-                                    cooldown.warningSent = true
-                                end
-                                rows[#rows + 1] = {
-                                    characterName = tostring(characterName),
-                                    cooldown = cooldown,
-                                    remaining = ready and 0 or math.max(0, expiresAt - now),
-                                    ready = ready,
-                                }
-                            end
+    for characterName, record in pairs(db.characters) do
+        if type(record) == "table" and type(record.cooldowns) == "table" then
+            for _, cooldown in pairs(record.cooldowns) do
+                if type(cooldown) == "table" then
+                    local expiresAt = tonumber(cooldown.expiresAt)
+                    local ready = cooldown.isReady == true or not expiresAt or expiresAt <= now
+                    if expiresAt or cooldown.isReady == true then
+                        if expiresAt and expiresAt <= now then
+                            cooldown.isReady = true
+                            cooldown.warningSent = true
                         end
+                        rows[#rows + 1] = {
+                            characterName = tostring(characterName),
+                            cooldown = cooldown,
+                            remaining = ready and 0 or math.max(0, expiresAt - now),
+                            ready = ready,
+                        }
                     end
                 end
             end
@@ -241,7 +237,7 @@ function panel:Create()
 
     frame.dragHandle = CreateFrame("Frame", nil, frame)
     frame.dragHandle:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
-    frame.dragHandle:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+    frame.dragHandle:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -2)
     frame.dragHandle:SetHeight(HEADER_HEIGHT - 2)
     frame.dragHandle:EnableMouse(true)
     frame.dragHandle:RegisterForDrag("LeftButton")
@@ -255,12 +251,51 @@ function panel:Create()
 
     frame.title = makeFont(frame, "OVERLAY", "GameFontNormal", 13, COLORS.gold)
     frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 13, -10)
-    frame.title:SetText("Profession Cooldowns")
+    frame.title:SetPoint("RIGHT", frame, "RIGHT", -38, 0)
+    frame.title:SetText(addon:L("panel_title"))
     frame.title:SetJustifyH("LEFT")
 
     frame.count = makeFont(frame, "OVERLAY", "GameFontNormalSmall", 9, COLORS.muted)
-    frame.count:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -13)
+    frame.count:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -38, -27)
     frame.count:SetJustifyH("RIGHT")
+
+    frame.countHint = CreateFrame("Frame", nil, frame)
+    frame.countHint:SetAllPoints(frame.count)
+    frame.countHint:EnableMouse(true)
+    frame.countHint:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        GameTooltip:AddLine(addon:L("timers_explanation"), 0.91, 0.89, 0.82, true)
+        GameTooltip:Show()
+    end)
+    frame.countHint:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    frame.settingsButton = CreateFrame("Button", nil, frame)
+    frame.settingsButton:SetSize(24, 24)
+    frame.settingsButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -7, -7)
+    frame.settingsButton:EnableMouse(true)
+    frame.settingsButton:RegisterForClicks("LeftButtonUp")
+    frame.settingsButton.icon = frame.settingsButton:CreateTexture(nil, "ARTWORK")
+    frame.settingsButton.icon:SetSize(18, 18)
+    frame.settingsButton.icon:SetPoint("CENTER", frame.settingsButton, "CENTER", 0, 0)
+    frame.settingsButton.icon:SetTexture("Interface/Buttons/UI-OptionsButton")
+    frame.settingsButton:SetScript("OnEnter", function(self)
+        self.icon:SetVertexColor(0.78, 1, 0.96, 1)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+            GameTooltip:AddLine(addon:L("settings"), 0.96, 0.77, 0.27)
+            GameTooltip:Show()
+        end
+    end)
+    frame.settingsButton:SetScript("OnLeave", function(self)
+        self.icon:SetVertexColor(1, 1, 1, 1)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    frame.settingsButton:SetScript("OnClick", function()
+        if addon.Settings then addon.Settings:Toggle(frame) end
+    end)
 
     frame.headerAccent = frame:CreateTexture(nil, "ARTWORK")
     frame.headerAccent:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(HEADER_HEIGHT - 3))
@@ -289,7 +324,7 @@ function panel:Create()
     frame.empty:SetPoint("TOPRIGHT", frame.content, "TOPRIGHT", -8, -12)
     frame.empty:SetJustifyH("LEFT")
     frame.empty:SetJustifyV("TOP")
-    frame.empty:SetText("Abre una profesión en cada personaje para descubrir sus cooldowns.")
+    frame.empty:SetText(addon:L("empty"))
 
     self.frame = frame
     self.rows = {}
@@ -326,11 +361,13 @@ function panel:Refresh()
     for _, rowData in ipairs(rows) do
         if not rowData.ready then activeCount = activeCount + 1 end
     end
-    local countText = string.format("%d activo%s", activeCount, activeCount == 1 and "" or "s")
+    local countText = addon:L("timers_running", activeCount)
     if total > visibleCount then
-        countText = countText .. " · rueda para ver más"
+        countText = countText .. " · " .. addon:L("scroll_more")
     end
     frame.count:SetText(countText)
+    frame.countHint:ClearAllPoints()
+    frame.countHint:SetAllPoints(frame.count)
     frame.empty:SetShown(total == 0)
 
     for index, rowData in ipairs(rows) do
@@ -345,13 +382,14 @@ function panel:Refresh()
         row:SetPoint("TOPRIGHT", frame.content, "TOPRIGHT", -1, -((index - 1) * ROW_HEIGHT + 2))
         row.data = rowData
         row.character:SetText(rowData.characterName)
-        row.recipe:SetText(tostring(rowData.cooldown.label or "Cooldown") .. "  ·  "
-            .. tostring(rowData.cooldown.profession or "Profession"))
+        local recipeLabel = tostring(rowData.cooldown.label or "Cooldown")
         if rowData.cooldown.label == "Transmute" and rowData.cooldown.craftLabel then
-            row.recipe:SetText("Transmute  ·  " .. tostring(rowData.cooldown.profession or "Alchemy"))
+            recipeLabel = addon:L("transmute")
         end
+        row.recipe:SetText(recipeLabel .. "  ·  "
+            .. addon:TranslateProfessionName(rowData.cooldown.profession or "Profession"))
         row.icon:SetTexture(rowData.cooldown.icon or POCKET_WATCH)
-        row.time:SetText(rowData.ready and "Listo" or formatRemaining(rowData.remaining))
+        row.time:SetText(rowData.ready and addon:L("ready") or formatRemaining(rowData.remaining))
         if rowData.ready then
             row.chip:SetBackdropColor(unpack(COLORS.chipReady))
             row.chip:SetBackdropBorderColor(0.25, 0.39, 0.31, 0.9)

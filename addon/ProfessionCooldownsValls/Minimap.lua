@@ -73,9 +73,9 @@ function minimap:Create()
         self.icon:SetVertexColor(0.78, 1, 0.96, 1)
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:AddLine("Profession Cooldowns", 0.96, 0.77, 0.27)
-            GameTooltip:AddLine("Clic izquierdo: mostrar u ocultar", 0.91, 0.89, 0.82)
-            GameTooltip:AddLine("Arrastra para mover el botón", 0.60, 0.64, 0.65)
+            GameTooltip:AddLine(addon:L("panel_title"), 0.96, 0.77, 0.27)
+            GameTooltip:AddLine(addon:L("minimap_toggle"), 0.91, 0.89, 0.82)
+            GameTooltip:AddLine(addon:L("minimap_drag"), 0.60, 0.64, 0.65)
             GameTooltip:Show()
         end
     end)

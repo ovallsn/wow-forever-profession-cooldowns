@@ -34,7 +34,7 @@ local function formatDuration(seconds)
         return string.format("%dm", minutes)
     end
 
-    return "menos de 1m"
+    return addon:L("duration_under_minute")
 end
 
 local function printMessage(message)
@@ -48,15 +48,11 @@ end
 
 local function forEachCooldown(callback)
     local db = addon:EnsureDB()
-    for _, realmRecords in pairs(db.characters) do
-        if type(realmRecords) == "table" then
-            for characterName, record in pairs(realmRecords) do
-                if type(record) == "table" and type(record.cooldowns) == "table" then
-                    for _, cooldown in pairs(record.cooldowns) do
-                        if type(cooldown) == "table" then
-                            callback(cooldown, tostring(characterName))
-                        end
-                    end
+    for characterName, record in pairs(db.characters) do
+        if type(record) == "table" and type(record.cooldowns) == "table" then
+            for _, cooldown in pairs(record.cooldowns) do
+                if type(cooldown) == "table" then
+                    callback(cooldown, tostring(characterName))
                 end
             end
         end
@@ -164,11 +160,13 @@ local function checkWarnings()
                 if cooldown.readyNoticeSent ~= true then
                     cooldown.readyNoticeSent = true
                     changed = true
-                    local action = cooldown.readyAction == "use" and "usar" or "craftear"
-                    printMessage(string.format("¡Ya puedes %s %s con %s!",
-                        action,
-                        tostring(cooldown.craftLabel or cooldown.label or "este cooldown"),
-                        characterName))
+                    if addon:EnsureDB().settings.readyAlerts ~= false then
+                        local messageKey = cooldown.readyAction == "use"
+                            and "use_ready_message" or "craft_ready_message"
+                        printMessage(addon:L(messageKey,
+                            tostring(cooldown.craftLabel or cooldown.label or "Cooldown"),
+                            characterName))
+                    end
                 end
                 if cooldown.isReady ~= true then
                     cooldown.isReady = true
@@ -178,7 +176,7 @@ local function checkWarnings()
             elseif lead > 0 and cooldown.warningSent ~= true and remaining <= lead then
                 cooldown.warningSent = true
                 changed = true
-                printMessage(string.format("a %s le quedan %s para %s.",
+                printMessage(addon:L("early_warning_message",
                     characterName,
                     formatDuration(remaining),
                     tostring(cooldown.label or "el cooldown")))
@@ -229,12 +227,12 @@ local function stopWarningChecks()
 end
 
 local function showHelp()
-    printMessage("/profcool toggle — mostrar u ocultar el panel")
-    printMessage("/profcool scale <60-130> — cambiar el tamaño del panel en porcentaje")
-    printMessage("/profcool warn 2h — cambiar el aviso temprano; usa 'off' para desactivarlo")
-    printMessage("/profcool add <nombre> <duración> — añadir un cooldown manual (ej.: add Especial 3d)")
-    printMessage("Avisos de disponibilidad: solo en tu chat local. Duraciones: 30m, 2h o 1d 6h.")
-    printMessage("Cada personaje debe abrir sus profesiones una vez para el descubrimiento inicial.")
+    printMessage(addon:L("chat_toggle_help"))
+    printMessage(addon:L("chat_scale_help"))
+    printMessage(addon:L("chat_warn_help"))
+    printMessage(addon:L("chat_add_help"))
+    printMessage(addon:L("chat_private_notice"))
+    printMessage(addon:L("chat_profession_hint"))
 end
 
 function commands:Handle(message)
@@ -257,7 +255,7 @@ function commands:Handle(message)
         local requestedPercent = tonumber(normalized:gsub("%%", ""))
 
         if normalized == "" then
-            printMessage(string.format("tamaño actual: %d%%. Usa /profcool scale 60-130.", currentPercent))
+            printMessage(addon:L("chat_scale_current", currentPercent))
             return
         elseif normalized == "menos" or normalized == "smaller" or normalized == "down" then
             requestedPercent = currentPercent - 10
@@ -267,7 +265,7 @@ function commands:Handle(message)
         end
 
         if not requestedPercent then
-            printMessage("usa /profcool scale <60-130>, o añade 'menos'/'más' para ajustar 10%.")
+            printMessage(addon:L("chat_scale_usage"))
             return
         end
 
@@ -275,10 +273,10 @@ function commands:Handle(message)
         requestedPercent = math.max(60, math.min(130, requestedPercent))
         local appliedScale = addon.Panel and addon.Panel:SetScale(requestedPercent / 100)
         if appliedScale then
-            printMessage(string.format("tamaño del panel ajustado al %d%%.", math.floor(appliedScale * 100 + 0.5)))
+            printMessage(addon:L("chat_scale_applied", math.floor(appliedScale * 100 + 0.5)))
             addon:RefreshUI()
         else
-            printMessage("no se pudo cambiar el tamaño del panel.")
+            printMessage(addon:L("chat_scale_failed"))
         end
         return
     end
@@ -287,32 +285,32 @@ function commands:Handle(message)
         local settings = addon:EnsureDB().settings
         if string.lower(arguments) == "off" then
             settings.warningLeadSeconds = 0
-            printMessage("avisos desactivados.")
+            printMessage(addon:L("chat_warnings_disabled"))
             return
         end
 
         local duration = parseDuration(arguments)
         if not duration then
-            printMessage("usa /profcool warn <duración|off>, por ejemplo: warn 2h.")
+            printMessage(addon:L("chat_warn_usage"))
             return
         end
 
         settings.warningLeadSeconds = duration
-        printMessage("aviso configurado para " .. formatDuration(duration) .. " antes del final.")
+        printMessage(addon:L("chat_warn_set", formatDuration(duration)))
         return
     end
 
     if command == "add" then
         local name, duration = splitNameAndDuration(arguments)
         if not name or not duration then
-            printMessage("usa /profcool add <nombre> <duración>, por ejemplo: add Especial 3d.")
+            printMessage(addon:L("chat_add_usage"))
             return
         end
 
         if addon.Tracker and addon.Tracker:AddManualTimer(name, duration) then
-            printMessage("añadido " .. name .. " para este personaje (" .. formatDuration(duration) .. ").")
+            printMessage(addon:L("chat_added", name, formatDuration(duration)))
         else
-            printMessage("no se pudo añadir el cooldown; comprueba el nombre y la duración.")
+            printMessage(addon:L("chat_add_failed"))
         end
         return
     end
@@ -330,7 +328,7 @@ function commands:Register()
         slashRegistered = true
     end
 
-    printMessage("cargado. Usa /profcool toggle para el panel y /profcool scale 80 para ajustar su tamaño.")
+    printMessage(addon:L("chat_loaded"))
     startWarningChecks()
 end
 

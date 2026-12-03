@@ -1,13 +1,15 @@
 ## Interface: 16001
 ## Title: Profession Cooldowns
 ## Notes: Track profession cooldowns across your characters.
-## Version: 0.1.0-alpha.4
+## Version: 0.1.0-alpha.5
 ## Author: Valls
 ## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01
 ## SavedVariables: VallsProfessionCooldownsDB
 
 Core.lua
+Locale.lua
 Tracker.lua
 Panel.lua
+Settings.lua
 Minimap.lua
 Commands.lua
