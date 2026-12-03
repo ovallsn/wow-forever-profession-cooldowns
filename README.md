@@ -13,7 +13,9 @@ Track crafting cooldowns across your characters in **WoW: Forever**. A compact, 
 ## Features
 
 - Keeps discovered profession cooldowns from multiple characters in the same game account.
+- Tracks the Salt Shaker item cooldown for Leatherworking characters as well as recipe cooldowns.
 - Shows the character, recipe, recipe icon and remaining time in hours and minutes.
+- Starts at a compact 85% size. Use `/profcool scale 80` to save 80% (valid range: 60–130); `/profcool scale menos` and `/profcool scale más` adjust it by 10%.
 - Refreshes the countdown and checks alerts once per minute while you are logged in.
 - Opens and closes from a minimap button; drag the panel header to move it.
 - Prints private reminders to your local chat window. It never sends messages to Say, party, raid or guild chat.
@@ -45,6 +47,8 @@ If you enable the addon from the in-game AddOns list, type `/reload` after confi
 
 ```text
 /profcool toggle
+/profcool scale 80
+/profcool scale más
 /profcool warn 2h
 /profcool warn off
 /profcool add <name> <duration>
@@ -54,4 +58,4 @@ Durations accept seconds, minutes, hours and days, for example `30m`, `2h` or `1
 
 ## Current status
 
-This is an early WoW: Forever addon build targeting interface `16001`. The profession API varies by client build, so the first in-game feedback is welcome—especially if a recipe icon or cooldown is missing. Open that profession once on the character; if the client does not expose its timer, add it manually with `/profcool add`.
+This is an early WoW: Forever addon build targeting interface `16001`. The profession API varies by client build, so the first in-game feedback is welcome—especially if a recipe icon or cooldown is missing. Open that profession once on the character; if the client does not expose its timer, add it manually with `/profcool add`. Salt Shaker is read from the item's cooldown API and needs the item cooldown to be visible to the client.

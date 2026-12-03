@@ -11,6 +11,7 @@ local DEFAULTS = {
     settings = {
         warningLeadSeconds = 7200,
         panelHidden = false,
+        panelScale = 0.85,
         panelPosition = {
             x = 18,
             y = -96,

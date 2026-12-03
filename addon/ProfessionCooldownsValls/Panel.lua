@@ -11,6 +11,14 @@ local ROW_HEIGHT = 44
 local MAX_VISIBLE_ROWS = 6
 local MAX_BODY_HEIGHT = ROW_HEIGHT * MAX_VISIBLE_ROWS + 8
 local POCKET_WATCH = "Interface/Icons/INV_Misc_PocketWatch_01"
+local DEFAULT_PANEL_SCALE = 0.85
+local MIN_PANEL_SCALE = 0.60
+local MAX_PANEL_SCALE = 1.30
+
+local function clampPanelScale(scale)
+    scale = tonumber(scale) or DEFAULT_PANEL_SCALE
+    return math.max(MIN_PANEL_SCALE, math.min(MAX_PANEL_SCALE, scale))
+end
 
 local COLORS = {
     background = { 0.035, 0.043, 0.050, 0.97 },
@@ -68,7 +76,7 @@ local function collectRows(now)
     local rows = {}
     local db = addon:EnsureDB()
 
-    for realmName, realmRecords in pairs(db.characters) do
+    for _, realmRecords in pairs(db.characters) do
         if type(realmRecords) == "table" then
             for characterName, record in pairs(realmRecords) do
                 if type(record) == "table" and type(record.cooldowns) == "table" then
@@ -82,7 +90,6 @@ local function collectRows(now)
                                     cooldown.warningSent = true
                                 end
                                 rows[#rows + 1] = {
-                                    realmName = tostring(realmName),
                                     characterName = tostring(characterName),
                                     cooldown = cooldown,
                                     remaining = ready and 0 or math.max(0, expiresAt - now),
@@ -179,7 +186,7 @@ local function createRow(parent)
     row:SetScript("OnEnter", function(self)
         if not self.data or not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self.data.characterName .. " — " .. self.data.realmName, 1, 0.84, 0.32)
+        GameTooltip:AddLine(self.data.characterName, 1, 0.84, 0.32)
         GameTooltip:AddLine(tostring(self.data.cooldown.label or "Cooldown"), 0.92, 0.90, 0.84)
         GameTooltip:AddLine(tostring(self.data.cooldown.profession or ""), 0.60, 0.68, 0.69)
         GameTooltip:Show()
@@ -229,6 +236,8 @@ function panel:Create()
     local settings = addon:EnsureDB().settings
     local position = settings.panelPosition or {}
     frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", tonumber(position.x) or 18, tonumber(position.y) or -96)
+    settings.panelScale = clampPanelScale(settings.panelScale)
+    frame:SetScale(settings.panelScale)
 
     frame.dragHandle = CreateFrame("Frame", nil, frame)
     frame.dragHandle:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
@@ -335,7 +344,7 @@ function panel:Refresh()
         row:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 1, -((index - 1) * ROW_HEIGHT + 2))
         row:SetPoint("TOPRIGHT", frame.content, "TOPRIGHT", -1, -((index - 1) * ROW_HEIGHT + 2))
         row.data = rowData
-        row.character:SetText(rowData.characterName .. "  ·  " .. rowData.realmName)
+        row.character:SetText(rowData.characterName)
         row.recipe:SetText(tostring(rowData.cooldown.label or "Cooldown") .. "  ·  "
             .. tostring(rowData.cooldown.profession or "Profession"))
         if rowData.cooldown.label == "Transmute" and rowData.cooldown.craftLabel then
@@ -377,5 +386,17 @@ function panel:Toggle()
         frame:Show()
         self:Refresh()
     end
+end
+
+function panel:SetScale(scale)
+    local settings = addon:EnsureDB().settings
+    settings.panelScale = clampPanelScale(scale)
+
+    local frame = self.frame
+    if frame and type(frame.SetScale) == "function" then
+        frame:SetScale(settings.panelScale)
+    end
+
+    return settings.panelScale
 end
 

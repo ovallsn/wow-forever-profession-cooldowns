@@ -7,8 +7,15 @@ addon.Tracker = tracker
 
 local MANUAL_ICON = "Interface/Icons/INV_Misc_PocketWatch_01"
 local SCAN_BATCH_SIZE = 32
+local ITEM_COOLDOWNS = {
+    [15846] = {
+        label = "Salt Shaker",
+        profession = "Leatherworking",
+    },
+}
 local pendingScan = false
 local pendingCraftScan = false
+local pendingItemCooldownScan = false
 local professionOpen = false
 local professionClosed = false
 local sourceChanging = false
@@ -205,6 +212,133 @@ local function updateCooldown(record, key, recipeID, label, craftLabel, professi
     end
 
     return false
+end
+
+local function getItemIcon(itemID)
+    local api = C_Item
+    if type(api) == "table" and type(api.GetItemIconByID) == "function" then
+        local ok, icon = safeCall(api.GetItemIconByID, itemID)
+        if ok and not containsSecretValue(icon) and icon ~= nil then
+            return icon
+        end
+    end
+
+    return MANUAL_ICON
+end
+
+local function remainingItemCooldown(startTime, duration, enabled, localNow)
+    if containsSecretValue(startTime, duration, enabled)
+        or type(startTime) ~= "number" or type(duration) ~= "number"
+        or duration <= 0 or enabled == false or enabled == 0 then
+        return nil
+    end
+
+    local remaining = startTime + duration - localNow
+    if remaining > 0 then
+        return remaining
+    end
+    return nil
+end
+
+local function readItemCooldown(itemID)
+    local api = C_Container
+    if type(api) ~= "table" then
+        return nil
+    end
+
+    local nowOK, localNow = safeCall(GetTime)
+    if not nowOK or type(localNow) ~= "number" or containsSecretValue(localNow) then
+        return nil
+    end
+
+    if type(api.GetItemCooldown) == "function" then
+        local ok, startTime, duration, enabled = safeCall(api.GetItemCooldown, itemID)
+        if ok then
+            local remaining = remainingItemCooldown(startTime, duration, enabled, localNow)
+            if remaining then
+                return remaining
+            end
+        end
+    end
+
+    local itemAPI = C_Item
+    if type(itemAPI) == "table" and type(itemAPI.GetItemCooldown) == "function" then
+        local ok, startTime, duration, enabled = safeCall(itemAPI.GetItemCooldown, itemID)
+        if ok then
+            local remaining = remainingItemCooldown(startTime, duration, enabled, localNow)
+            if remaining then
+                return remaining
+            end
+        end
+    end
+
+    if type(api.GetContainerNumSlots) ~= "function"
+        or type(api.GetContainerItemID) ~= "function"
+        or type(api.GetContainerItemCooldown) ~= "function" then
+        return nil
+    end
+
+    local bagCount = tonumber(NUM_BAG_SLOTS) or 4
+    for bagIndex = 0, bagCount do
+        local slotsOK, slotCount = safeCall(api.GetContainerNumSlots, bagIndex)
+        if slotsOK and type(slotCount) == "number" and not containsSecretValue(slotCount) then
+            for slotIndex = 1, slotCount do
+                local itemOK, foundItemID = safeCall(api.GetContainerItemID, bagIndex, slotIndex)
+                if itemOK and not containsSecretValue(foundItemID) and tonumber(foundItemID) == itemID then
+                    local cooldownOK, startTime, duration, enabled =
+                        safeCall(api.GetContainerItemCooldown, bagIndex, slotIndex)
+                    if cooldownOK then
+                        local remaining = remainingItemCooldown(startTime, duration, enabled, localNow)
+                        if remaining then
+                            return remaining
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+function tracker:ScanItemCooldowns()
+    local record = addon:GetCharacterRecord()
+    if not record then
+        return false
+    end
+
+    local changed = false
+    for itemID, item in pairs(ITEM_COOLDOWNS) do
+        local remaining = readItemCooldown(itemID)
+        if remaining then
+            local key = "item:" .. tostring(itemID)
+            if updateCooldown(record, key, nil, item.label, item.label, item.profession,
+                getItemIcon(itemID), remaining, false, nil, nil, false, addon:Now()) then
+                local cooldown = record.cooldowns[key]
+                cooldown.itemID = itemID
+                cooldown.isItemCooldown = true
+                cooldown.readyAction = "use"
+                changed = true
+            end
+        end
+    end
+
+    if changed then
+        addon:RefreshUI()
+    end
+    return changed
+end
+
+function tracker:OnPlayerLogin()
+    local scan = function()
+        tracker:ScanItemCooldowns()
+    end
+
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.5, scan)
+    else
+        scan()
+    end
 end
 
 local function removeStaleLearnedRows(record, professionName, learnedRecipeIDs, hasLearnedTransmute)
@@ -539,6 +673,24 @@ local function queueScan(fromCraft)
     end
 end
 
+local function queueItemCooldownScan()
+    if pendingItemCooldownScan then
+        return
+    end
+
+    pendingItemCooldownScan = true
+    local function runScan()
+        pendingItemCooldownScan = false
+        tracker:ScanItemCooldowns()
+    end
+
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.2, runScan)
+    else
+        runScan()
+    end
+end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
 eventFrame:RegisterEvent("TRADE_SKILL_CLOSE")
@@ -546,8 +698,13 @@ eventFrame:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGING")
 eventFrame:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 eventFrame:RegisterEvent("TRADE_SKILL_ITEM_CRAFTED_RESULT")
+eventFrame:RegisterEvent("BAG_UPDATE")
+eventFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 eventFrame:SetScript("OnEvent", function(_, event)
-    if event == "TRADE_SKILL_CLOSE" then
+    if event == "BAG_UPDATE" or event == "BAG_UPDATE_COOLDOWN" then
+        queueItemCooldownScan()
+        return
+    elseif event == "TRADE_SKILL_CLOSE" then
         professionOpen = false
         professionClosed = true
         sourceChanging = false

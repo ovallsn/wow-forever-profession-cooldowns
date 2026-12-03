@@ -48,13 +48,13 @@ end
 
 local function forEachCooldown(callback)
     local db = addon:EnsureDB()
-    for realmName, realmRecords in pairs(db.characters) do
+    for _, realmRecords in pairs(db.characters) do
         if type(realmRecords) == "table" then
             for characterName, record in pairs(realmRecords) do
                 if type(record) == "table" and type(record.cooldowns) == "table" then
                     for _, cooldown in pairs(record.cooldowns) do
                         if type(cooldown) == "table" then
-                            callback(cooldown, tostring(characterName), tostring(realmName))
+                            callback(cooldown, tostring(characterName))
                         end
                     end
                 end
@@ -156,7 +156,7 @@ local function checkWarnings()
     local lead = tonumber(addon:EnsureDB().settings.warningLeadSeconds) or 0
 
     local changed = false
-    forEachCooldown(function(cooldown, characterName, realmName)
+    forEachCooldown(function(cooldown, characterName)
         local expiresAt = tonumber(cooldown.expiresAt)
         if expiresAt then
             local remaining = expiresAt - now
@@ -164,10 +164,11 @@ local function checkWarnings()
                 if cooldown.readyNoticeSent ~= true then
                     cooldown.readyNoticeSent = true
                     changed = true
-                    printMessage(string.format("¡Ya puedes craftear %s con %s (%s)!",
+                    local action = cooldown.readyAction == "use" and "usar" or "craftear"
+                    printMessage(string.format("¡Ya puedes %s %s con %s!",
+                        action,
                         tostring(cooldown.craftLabel or cooldown.label or "este cooldown"),
-                        characterName,
-                        realmName))
+                        characterName))
                 end
                 if cooldown.isReady ~= true then
                     cooldown.isReady = true
@@ -178,7 +179,7 @@ local function checkWarnings()
                 cooldown.warningSent = true
                 changed = true
                 printMessage(string.format("a %s le quedan %s para %s.",
-                    characterName .. " (" .. realmName .. ")",
+                    characterName,
                     formatDuration(remaining),
                     tostring(cooldown.label or "el cooldown")))
             end
@@ -229,6 +230,7 @@ end
 
 local function showHelp()
     printMessage("/profcool toggle — mostrar u ocultar el panel")
+    printMessage("/profcool scale <60-130> — cambiar el tamaño del panel en porcentaje")
     printMessage("/profcool warn 2h — cambiar el aviso temprano; usa 'off' para desactivarlo")
     printMessage("/profcool add <nombre> <duración> — añadir un cooldown manual (ej.: add Especial 3d)")
     printMessage("Avisos de disponibilidad: solo en tu chat local. Duraciones: 30m, 2h o 1d 6h.")
@@ -244,6 +246,39 @@ function commands:Handle(message)
         if addon.Panel and type(addon.Panel.Toggle) == "function" then
             addon.Panel:Toggle()
             addon:RefreshUI()
+        end
+        return
+    end
+
+    if command == "scale" then
+        local settings = addon:EnsureDB().settings
+        local currentPercent = math.floor((tonumber(settings.panelScale) or 0.85) * 100 + 0.5)
+        local normalized = string.lower(arguments)
+        local requestedPercent = tonumber(normalized:gsub("%%", ""))
+
+        if normalized == "" then
+            printMessage(string.format("tamaño actual: %d%%. Usa /profcool scale 60-130.", currentPercent))
+            return
+        elseif normalized == "menos" or normalized == "smaller" or normalized == "down" then
+            requestedPercent = currentPercent - 10
+        elseif normalized == "mas" or normalized == "más" or normalized == "larger"
+            or normalized == "bigger" or normalized == "up" then
+            requestedPercent = currentPercent + 10
+        end
+
+        if not requestedPercent then
+            printMessage("usa /profcool scale <60-130>, o añade 'menos'/'más' para ajustar 10%.")
+            return
+        end
+
+        requestedPercent = math.floor(requestedPercent + 0.5)
+        requestedPercent = math.max(60, math.min(130, requestedPercent))
+        local appliedScale = addon.Panel and addon.Panel:SetScale(requestedPercent / 100)
+        if appliedScale then
+            printMessage(string.format("tamaño del panel ajustado al %d%%.", math.floor(appliedScale * 100 + 0.5)))
+            addon:RefreshUI()
+        else
+            printMessage("no se pudo cambiar el tamaño del panel.")
         end
         return
     end
@@ -295,7 +330,7 @@ function commands:Register()
         slashRegistered = true
     end
 
-    printMessage("cargado. Escribe /profcool toggle para mostrar u ocultar el panel.")
+    printMessage("cargado. Usa /profcool toggle para el panel y /profcool scale 80 para ajustar su tamaño.")
     startWarningChecks()
 end
 
