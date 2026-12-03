@@ -1,7 +1,7 @@
-# CurseForge icon asset
+# CurseForge and in-game icon assets
 
-- Asset: project-icon.png (400 × 400 PNG, transparent background), resized from an original 1280 px generated image.
-- In-game derivative: addon/ProfessionCooldownsValls/Icon.tga (256 × 256, 32-bit alpha).
+- Project listing art: `project-icon.png` (400 × 400 PNG with transparent background).
+- In-game icon: `addon/ProfessionCooldownsValls/Icon.tga` (256 × 256, 32-bit alpha), shown at 20 × 20 pixels beneath the game's circular minimap tracking border.
 - Source: original artwork generated for this project with OpenAI image generation on 2026-12-03.
-- Prompt: “Create a distinctive, polished fantasy crafting cooldown emblem: a dark circular medallion with an elegant hourglass, a tailor's thread spool and a small alchemy vial; restrained engraved brass details and a teal inner ring; square icon with a centered circle, legible at small size; no words, watermark, game logo, copied game art, or background scenery; transparent beyond the medallion.”
-- The icon is original project artwork and does not contain Blizzard or World of Warcraft artwork.
+- Prompt: “Create original painted fantasy MMORPG inventory icon artwork for a World of Warcraft addon minimap button. Square 1:1 composition. One single open recipe book viewed slightly from above, centered and filling about 78% of the canvas. Compact readable silhouette: warm aged parchment pages, dark teal leather cover, a few restrained brass corner details, subtle page marks that are abstract and contain no letters. Hand-painted game item icon with polished but restrained lighting, strong contrast and bold simple forms that remain recognizable at 20 pixels. The object has clean natural contours and a fully transparent background outside its silhouette. No circular badge, no outer ring, no frame, no clock, no hourglass, no vial, no spool, no extra objects, no words, no watermark, no logo, no copied game art.”
+- The icon is original project artwork. The circular rim and highlight come from WoW: Forever's own minimap interface textures; the artwork does not contain Blizzard or World of Warcraft art.

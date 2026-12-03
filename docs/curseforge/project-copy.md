@@ -80,3 +80,10 @@ El proyecto está preparado para el cliente WoW: Forever 1.60.1. Los nombres de 
 - Removed the timer count from the panel header and account-sharing copy from settings.
 - Aligned character and cooldown labels and aligned the size and warning controls.
 - Added a one-click **Center panel** setting and fixed saved panel positioning after dragging.
+
+## Beta 2 changelog
+
+- Replaced the detailed minimap medallion with a clear open recipe-book icon sized like nearby minimap buttons.
+- Added WoW: Forever's circular tracking border, minimap background and hover highlight around the icon.
+- Updated the in-game addon icon and CurseForge project art to use the same recipe-book artwork.
+- Kept the button draggable, movable and clickable to toggle the panel.

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Profession Cooldowns
 ## Notes: Track profession cooldowns across your characters.
-## Version: 0.1.0-beta.1
+## Version: 0.1.0-beta.2
 ## Author: Valls
 ## IconTexture: Interface\AddOns\ProfessionCooldownsValls\Icon.tga
 ## SavedVariables: VallsProfessionCooldownsDB

@@ -20,7 +20,7 @@ Track crafting cooldowns across your characters in **WoW: Forever**. A compact, 
 - Opens a gear menu for size, Spanish/English language, early warning time and ready alerts, with a one-click panel centering option.
 - Starts at a compact 85% size. The settings menu adjusts panel size from 60% to 130% and saves it automatically.
 - Refreshes the countdown and checks alerts once per minute while you are logged in.
-- Opens and closes from a circular minimap icon positioned just outside the minimap; drag it around the edge to move it. The custom teal-and-brass badge has no square frame or extra minimap tracking ornament.
+- Opens and closes from a circular minimap button just outside the minimap; its book icon uses WoW: Forever's round minimap rim and can be dragged around the edge.
 - Click a recipe row for the character you are playing to open that profession and filter to the recipe. WoW: Forever may block the profession-open call; if it does, open the profession with the game's own button and click the row again. Rows for other characters and professions this character does not know do nothing. Row actions are blocked during combat, with a brief local chat reminder.
 - Prints private reminders to your local chat window. It never sends messages to Say, party, raid or guild chat.
 - Skips reminders that elapsed while the game was closed.
@@ -28,7 +28,7 @@ Track crafting cooldowns across your characters in **WoW: Forever**. A compact, 
 
 ## Install manually
 
-1. Download `ProfessionCooldownsValls-0.1.0-beta.1.zip` from [Releases](https://github.com/ovallsn/wow-forever-profession-cooldowns/releases) and extract it. You can also download the repository ZIP and use its `addon/ProfessionCooldownsValls` folder.
+1. Download `ProfessionCooldownsValls-0.1.0-beta.2.zip` from [Releases](https://github.com/ovallsn/wow-forever-profession-cooldowns/releases) and extract it. You can also download the repository ZIP and use its `addon/ProfessionCooldownsValls` folder.
 2. Copy the `ProfessionCooldownsValls` folder into your WoW: Forever AddOns folder:
 
    ```text

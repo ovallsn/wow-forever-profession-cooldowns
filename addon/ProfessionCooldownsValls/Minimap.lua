@@ -5,10 +5,12 @@ if not addon then return end
 local minimap = {}
 addon.Minimap = minimap
 
-local BUTTON_SIZE = 32
-local ICON_SIZE = 30
+local BUTTON_SIZE = 31
+local ICON_SIZE = 20
 local EDGE_GAP = 4
 local ICON = "Interface\\AddOns\\ProfessionCooldownsValls\\Icon.tga"
+local TRACKING_BORDER = "Interface\\Minimap\\MiniMap-TrackingBorder"
+local MINIMAP_BACKGROUND = "Interface\\Minimap\\UI-Minimap-Background"
 
 local function normalizedAngle(angle)
     angle = tonumber(angle) or 225
@@ -64,10 +66,21 @@ function minimap:Create()
     button:RegisterForDrag("LeftButton")
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
 
+    button.background = button:CreateTexture(nil, "BACKGROUND")
+    button.background:SetSize(ICON_SIZE, ICON_SIZE)
+    button.background:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -5)
+    button.background:SetTexture(MINIMAP_BACKGROUND)
+
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetSize(ICON_SIZE, ICON_SIZE)
-    button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
+    button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -5)
+    button.icon:SetTexCoord(0, 1, 0, 1)
     button.icon:SetTexture(ICON)
+
+    button.border = button:CreateTexture(nil, "OVERLAY")
+    button.border:SetSize(53, 53)
+    button.border:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+    button.border:SetTexture(TRACKING_BORDER)
 
     button:SetScript("OnEnter", function(self)
         if GameTooltip then
