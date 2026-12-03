@@ -115,10 +115,77 @@ local function collectRows(now)
     return rows
 end
 
+local function hasProfession(professionName)
+    local target = addon:CanonicalProfessionName(professionName)
+    if target == "" then return false end
+
+    for _, knownName in ipairs(addon:GetKnownProfessions()) do
+        if addon:CanonicalProfessionName(knownName) == target then
+            return true
+        end
+    end
+
+    return false
+end
+
+local function openProfessionName()
+    local frame = _G.ProfessionsFrame
+    if not frame or type(frame.IsShown) ~= "function" or not frame:IsShown() then
+        return nil
+    end
+
+    local api = C_TradeSkillUI
+    if type(api) ~= "table" or type(api.GetBaseProfessionInfo) ~= "function" then
+        return nil
+    end
+
+    local ok, info = pcall(api.GetBaseProfessionInfo)
+    if not ok or type(info) ~= "table" then
+        return nil
+    end
+
+    return info.professionName or info.name or info.profession
+end
+
+local function printPanelMessage(message)
+    local line = "|cff4fc3bdProfession Cooldowns|r: " .. tostring(message)
+    if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+        DEFAULT_CHAT_FRAME:AddMessage(line)
+    elseif type(print) == "function" then
+        print(line)
+    end
+end
+
+local function findRecipe(rowData)
+    local cooldown = rowData and rowData.cooldown
+    if not cooldown or rowData.characterName ~= addon.currentCharacterName then
+        return
+    end
+    if cooldown.isManual == true or not cooldown.recipeID or not hasProfession(cooldown.profession) then
+        return
+    end
+
+    local currentProfession = addon:CanonicalProfessionName(openProfessionName())
+    local targetProfession = addon:CanonicalProfessionName(cooldown.profession)
+    if currentProfession ~= targetProfession then
+        printPanelMessage(addon:L("click_open_profession", addon:TranslateProfessionName(cooldown.profession)))
+        return
+    end
+
+    local frame = _G.ProfessionsFrame
+    local list = frame and frame.CraftingPage and frame.CraftingPage.RecipeList
+    local searchBox = list and list.SearchBox
+    local recipeName = cooldown.craftLabel or cooldown.label
+    if type(recipeName) == "string" and searchBox and type(searchBox.SetText) == "function" then
+        pcall(searchBox.SetText, searchBox, recipeName)
+    end
+end
+
 local function createRow(parent)
     local row = CreateFrame("Button", nil, parent)
     row:SetSize(PANEL_WIDTH - 34, ROW_HEIGHT - 2)
     row:EnableMouse(true)
+    row:RegisterForClicks("LeftButtonUp")
 
     row.background = row:CreateTexture(nil, "BACKGROUND")
     row.background:SetAllPoints()
@@ -185,10 +252,20 @@ local function createRow(parent)
         GameTooltip:AddLine(self.data.characterName, 1, 0.84, 0.32)
         GameTooltip:AddLine(tostring(self.data.cooldown.label or "Cooldown"), 0.92, 0.90, 0.84)
         GameTooltip:AddLine(tostring(self.data.cooldown.profession or ""), 0.60, 0.68, 0.69)
+        if self.data.characterName == addon.currentCharacterName
+            and self.data.cooldown.recipeID
+            and hasProfession(self.data.cooldown.profession) then
+            GameTooltip:AddLine(addon:L("row_click_hint"), 0.53, 0.82, 0.75, true)
+        end
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function()
         if GameTooltip then GameTooltip:Hide() end
+    end)
+    row:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "LeftButton" then
+            findRecipe(self.data)
+        end
     end)
 
     return row
