@@ -21,7 +21,7 @@ Track crafting cooldowns across your characters in **WoW: Forever**. A compact, 
 - Starts at a compact 85% size. The settings menu adjusts panel size from 60% to 130% and saves it automatically.
 - Refreshes the countdown and checks alerts once per minute while you are logged in.
 - Opens and closes from a minimap button positioned just outside the minimap; drag it around the edge to move it. The icon has its own dark-and-teal frame instead of the extra minimap tracking ornament.
-- Click a recipe row for the character you are playing to filter that recipe in the profession window. WoW: Forever blocks addons from opening the profession window or selecting a recipe, so open the matching profession with the game's own button first. Rows for other characters and professions this character does not know do nothing.
+- Click a recipe row for the character you are playing to open that profession and filter to the recipe. WoW: Forever may block the profession-open call; if it does, open the profession with the game's own button and click the row again. Rows for other characters and professions this character does not know do nothing. Row actions are blocked during combat, with a brief local chat reminder.
 - Prints private reminders to your local chat window. It never sends messages to Say, party, raid or guild chat.
 - Skips reminders that elapsed while the game was closed.
 - Includes a manual timer command for cooldowns the client API does not expose.
@@ -44,7 +44,7 @@ The folder and SavedVariables use the unique identifier `ProfessionCooldownsVall
 ## Use
 
 - Left-click the clock button beside the minimap to toggle the panel.
-- To find a recipe, open its profession with the game's own button, then click that same character's row in the panel. This filters the recipe list by its name. Directly opening a profession or selecting its recipe is blocked by the WoW: Forever client API.
+- To find a recipe, click that same character's row in the panel. The addon tries to open the profession and filters the recipe list by its name. If WoW: Forever blocks the profession-open call, use the game's own profession button and click the row again. The addon filters the recipe; it does not select it for crafting. Row clicks have no effect in combat, aside from a brief local reminder.
 - Click the gear in the panel header to set its size, language and chat alerts.
 - Drag the panel header to reposition it.
 - Type `/profcool help` for the in-game command list.

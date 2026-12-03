@@ -147,6 +147,30 @@ local function openProfessionName()
     return info.professionName or info.name or info.profession
 end
 
+local function getProfessionSkillLine(professionName)
+    if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then
+        return nil
+    end
+
+    local ok, first, second, third, fourth, fifth = pcall(GetProfessions)
+    if not ok then return nil end
+
+    local target = addon:CanonicalProfessionName(professionName)
+    for _, index in pairs({ first, second, third, fourth, fifth }) do
+        if type(index) == "number" then
+            local info = { pcall(GetProfessionInfo, index) }
+            local name = info[1] == true and info[2] or nil
+            local skillLineID = info[1] == true and info[8] or nil
+            if type(name) == "string" and addon:CanonicalProfessionName(name) == target
+                and type(skillLineID) == "number" then
+                return skillLineID
+            end
+        end
+    end
+
+    return nil
+end
+
 local function printPanelMessage(message)
     local line = "|cff4fc3bdProfession Cooldowns|r: " .. tostring(message)
     if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
@@ -154,6 +178,109 @@ local function printPanelMessage(message)
     elseif type(print) == "function" then
         print(line)
     end
+end
+
+local function isInCombat()
+    return type(InCombatLockdown) == "function" and InCombatLockdown() == true
+end
+
+local lastCombatHintAt = 0
+local function printCombatHint()
+    local now = type(GetTime) == "function" and GetTime() or addon:Now()
+    if lastCombatHintAt > 0 and now - lastCombatHintAt < 3 then
+        return
+    end
+    lastCombatHintAt = now
+    printPanelMessage(addon:L("click_open_combat"))
+end
+
+local pendingNavigation
+local navigationFrame = CreateFrame("Frame")
+navigationFrame:SetSize(1, 1)
+navigationFrame:SetPoint("CENTER", UIParent, "CENTER")
+navigationFrame:Hide()
+
+local function clearPendingNavigation()
+    pendingNavigation = nil
+    navigationFrame:SetScript("OnUpdate", nil)
+    navigationFrame:UnregisterAllEvents()
+    navigationFrame:Hide()
+end
+
+local function tryFindPendingRecipe()
+    local request = pendingNavigation
+    if not request then return false end
+
+    local frame = _G.ProfessionsFrame
+    if not frame or type(frame.IsShown) ~= "function" or not frame:IsShown()
+        or addon:CanonicalProfessionName(openProfessionName()) ~= request.professionKey then
+        return false
+    end
+
+    local list = frame.CraftingPage and frame.CraftingPage.RecipeList
+    local searchBox = list and list.SearchBox
+    if not searchBox or type(searchBox.SetText) ~= "function" then
+        return false
+    end
+
+    local ok = pcall(searchBox.SetText, searchBox, request.recipeName)
+    if ok then
+        clearPendingNavigation()
+        return true
+    end
+    return false
+end
+
+navigationFrame:SetScript("OnEvent", function(_, event, blockedAddon, functionName)
+    if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+        local isOurAddon = blockedAddon == addon.folderName
+        local blockedName = tostring(functionName or "")
+        if isOurAddon and (blockedName == "UNKNOWN()" or blockedName:find("OpenTradeSkill", 1, true)) then
+            local request = pendingNavigation
+            clearPendingNavigation()
+            if request then
+                printPanelMessage(addon:L("click_open_failed", request.professionName))
+            end
+        end
+        return
+    end
+
+    tryFindPendingRecipe()
+end)
+
+local function queueRecipeSearch(rowData, professionName)
+    clearPendingNavigation()
+    pendingNavigation = {
+        characterName = rowData.characterName,
+        professionName = professionName,
+        professionKey = addon:CanonicalProfessionName(professionName),
+        recipeName = rowData.cooldown.craftLabel or rowData.cooldown.label,
+        elapsed = 0,
+        sinceCheck = 0,
+    }
+    navigationFrame:RegisterEvent("TRADE_SKILL_SHOW")
+    navigationFrame:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
+    navigationFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
+    navigationFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+    navigationFrame:SetScript("OnUpdate", function(_, elapsed)
+        local request = pendingNavigation
+        if not request then
+            clearPendingNavigation()
+            return
+        end
+
+        request.elapsed = request.elapsed + (tonumber(elapsed) or 0)
+        request.sinceCheck = request.sinceCheck + (tonumber(elapsed) or 0)
+        if request.sinceCheck >= 0.15 then
+            request.sinceCheck = 0
+            if tryFindPendingRecipe() then return end
+        end
+        if request.elapsed >= 4 then
+            clearPendingNavigation()
+            printPanelMessage(addon:L("click_open_failed", request.professionName))
+        end
+    end)
+    navigationFrame:Show()
 end
 
 local function findRecipe(rowData)
@@ -167,18 +294,41 @@ local function findRecipe(rowData)
 
     local currentProfession = addon:CanonicalProfessionName(openProfessionName())
     local targetProfession = addon:CanonicalProfessionName(cooldown.profession)
-    if currentProfession ~= targetProfession then
-        printPanelMessage(addon:L("click_open_profession", addon:TranslateProfessionName(cooldown.profession)))
+    local professionName = addon:TranslateProfessionName(cooldown.profession)
+    if isInCombat() then
+        clearPendingNavigation()
+        printCombatHint()
         return
     end
 
-    local frame = _G.ProfessionsFrame
-    local list = frame and frame.CraftingPage and frame.CraftingPage.RecipeList
-    local searchBox = list and list.SearchBox
-    local recipeName = cooldown.craftLabel or cooldown.label
-    if type(recipeName) == "string" and searchBox and type(searchBox.SetText) == "function" then
-        pcall(searchBox.SetText, searchBox, recipeName)
+    queueRecipeSearch(rowData, professionName)
+    if currentProfession == targetProfession and _G.ProfessionsFrame and _G.ProfessionsFrame:IsShown() then
+        tryFindPendingRecipe()
+        return
     end
+
+    local loadProfessions = _G.ProfessionsFrame_LoadUI
+    if type(loadProfessions) == "function" and not _G.ProfessionsFrame then
+        pcall(loadProfessions)
+    end
+    if not pendingNavigation then return end
+
+    local skillLineID = getProfessionSkillLine(cooldown.profession)
+    local api = C_TradeSkillUI
+    if not skillLineID or type(api) ~= "table" or type(api.OpenTradeSkill) ~= "function" then
+        clearPendingNavigation()
+        printPanelMessage(addon:L("click_open_failed", professionName))
+        return
+    end
+
+    local ok, opened = pcall(api.OpenTradeSkill, skillLineID)
+    if not ok or opened == false then
+        clearPendingNavigation()
+        printPanelMessage(addon:L("click_open_failed", professionName))
+        return
+    end
+
+    tryFindPendingRecipe()
 end
 
 local function createRow(parent)
@@ -255,7 +405,8 @@ local function createRow(parent)
         if self.data.characterName == addon.currentCharacterName
             and self.data.cooldown.recipeID
             and hasProfession(self.data.cooldown.profession) then
-            GameTooltip:AddLine(addon:L("row_click_hint"), 0.53, 0.82, 0.75, true)
+            local hint = isInCombat() and "row_combat_hint" or "row_click_hint"
+            GameTooltip:AddLine(addon:L(hint), 0.53, 0.82, 0.75, true)
         end
         GameTooltip:Show()
     end)
