@@ -295,6 +295,7 @@ function commands:Register()
         slashRegistered = true
     end
 
+    printMessage("cargado. Escribe /profcool toggle para mostrar u ocultar el panel.")
     startWarningChecks()
 end
 

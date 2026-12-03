@@ -8,7 +8,7 @@ addon.Minimap = minimap
 local BUTTON_SIZE = 32
 local ICON_SIZE = 18
 local ORBIT_RADIUS = 80
-local ICON = "Interface/Icons/INV_Misc_PocketWatch_01"
+local ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 
 local function normalizedAngle(angle)
     angle = tonumber(angle) or 225
@@ -53,7 +53,8 @@ function minimap:Create()
 
     local button = CreateFrame("Button", "VallsProfessionCooldownsMinimapButton", Minimap)
     button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    button:SetFrameStrata("MEDIUM")
+    button:SetFrameStrata("HIGH")
+    button:SetFrameLevel(Minimap:GetFrameLevel() + 5)
     button:EnableMouse(true)
     button:RegisterForClicks("LeftButtonUp")
     button:RegisterForDrag("LeftButton")
@@ -62,6 +63,7 @@ function minimap:Create()
     button.icon:SetSize(ICON_SIZE, ICON_SIZE)
     button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
     button.icon:SetTexture(ICON)
+    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     button.rim = button:CreateTexture(nil, "OVERLAY")
     button.rim:SetAllPoints(button)
