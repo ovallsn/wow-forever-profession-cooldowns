@@ -428,31 +428,39 @@ local function createRow(parent)
 end
 
 local function savePanelPosition(frame)
-    local left = frame:GetLeft()
-    local top = frame:GetTop()
-    local parentLeft = UIParent:GetLeft()
-    local parentTop = UIParent:GetTop()
-    local x = left and parentLeft and left - parentLeft or nil
-    local y = top and parentTop and top - parentTop or nil
+    local frameCenterX, frameCenterY = frame:GetCenter()
+    local parentCenterX, parentCenterY = UIParent:GetCenter()
+    local frameScale = tonumber(frame:GetScale()) or 1
+    local point = "CENTER"
+    local relativePoint = "CENTER"
+    local x = frameCenterX and parentCenterX and (frameCenterX * frameScale - parentCenterX) or nil
+    local y = frameCenterY and parentCenterY and (frameCenterY * frameScale - parentCenterY) or nil
 
-    if type(x) == "number" and type(y) == "number" then
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
-    else
-        local point, _, relativePoint, fallbackX, fallbackY = frame:GetPoint(1)
-        if point ~= "TOPLEFT" or relativePoint ~= "TOPLEFT" then
-            frame:ClearAllPoints()
-            frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", fallbackX or 18, fallbackY or -96)
+    if type(x) ~= "number" or type(y) ~= "number" then
+        local fallbackPoint, _, fallbackRelativePoint, fallbackX, fallbackY = frame:GetPoint(1)
+        point = fallbackPoint
+        relativePoint = fallbackRelativePoint
+        x = tonumber(fallbackX)
+        y = tonumber(fallbackY)
+        if type(point) ~= "string" or type(relativePoint) ~= "string" or not x or not y then
+            point = "TOPLEFT"
+            relativePoint = "TOPLEFT"
+            x = 18
+            y = -96
         end
-        local _, _, _, savedX, savedY = frame:GetPoint(1)
-        x = savedX
-        y = savedY
     end
+
+    -- GetCenter uses the frame's scale. Convert it to UIParent coordinates
+    -- before saving offsets, and anchor by center to avoid edge shifts.
+    frame:ClearAllPoints()
+    frame:SetPoint(point, UIParent, relativePoint, x, y)
 
     local db = addon:EnsureDB()
     db.settings.panelPosition = {
-        x = tonumber(x) or 18,
-        y = tonumber(y) or -96,
+        point = point,
+        relativePoint = relativePoint,
+        x = x,
+        y = y,
     }
 end
 
@@ -478,7 +486,16 @@ function panel:Create()
 
     local settings = addon:EnsureDB().settings
     local position = settings.panelPosition or {}
-    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", tonumber(position.x) or 18, tonumber(position.y) or -96)
+    local point = position.point
+    local relativePoint = position.relativePoint
+    local positionX = tonumber(position.x)
+    local positionY = tonumber(position.y)
+    if type(point) == "string" and type(relativePoint) == "string" and positionX and positionY then
+        frame:SetPoint(point, UIParent, relativePoint, positionX, positionY)
+    else
+        -- Backward compatible with panel positions saved by earlier versions.
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", positionX or 18, positionY or -96)
+    end
     settings.panelScale = clampPanelScale(settings.panelScale)
     frame:SetScale(settings.panelScale)
 

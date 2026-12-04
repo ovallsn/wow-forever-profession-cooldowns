@@ -28,7 +28,7 @@ Track crafting cooldowns across your characters in **WoW: Forever**. A compact, 
 
 ## Install manually
 
-1. Download `ProfessionCooldownsValls-0.1.0-beta.2.zip` from [Releases](https://github.com/ovallsn/wow-forever-profession-cooldowns/releases) and extract it. You can also download the repository ZIP and use its `addon/ProfessionCooldownsValls` folder.
+1. Download `ProfessionCooldownsValls-0.1.0-beta.3.zip` from [Releases](https://github.com/ovallsn/wow-forever-profession-cooldowns/releases) and extract it. You can also download the repository ZIP and use its `addon/ProfessionCooldownsValls` folder.
 2. Copy the `ProfessionCooldownsValls` folder into your WoW: Forever AddOns folder:
 
    ```text
